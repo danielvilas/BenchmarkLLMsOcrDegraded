@@ -1,0 +1,36 @@
+[project]
+name = "benchmark-analysis"
+version = "0.1.0"
+description = "Analysis of CIENA_LLM benchmark results: event detection and multi-label classification"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "pandas>=2.1",
+    "pyarrow>=14",
+    "openpyxl>=3.1",
+    "numpy>=1.26",
+    "scikit-learn>=1.4",
+    "scipy>=1.11",
+    "statsmodels>=0.14",
+    "matplotlib>=3.8",
+    "seaborn>=0.13",
+    "pyyaml>=6",
+    # Packages from git repositories: add them with `poetry -C benchmark_analysis add git+...`
+    # (see the root README). Poetry writes entries like:
+    # "some-lib @ git+https://github.com/org/some-lib.git@v1.2.0",
+    # "other-lib @ git+ssh://git@github.com/org/monorepo.git@main#subdirectory=packages/other-lib",
+]
+
+[tool.poetry]
+packages = [{ include = "benchmark_analysis", from = "src" }]
+
+[tool.poetry.group.dev.dependencies]
+pytest = ">=8"
+ipykernel = ">=6"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"

@@ -1,0 +1,28 @@
+# Dataset: never commit (ground truth, OCR text, PDFs and any copies or derived files)
+full_ds.csv
+/raw/dataset/**
+/dataset/**
+/data/**
+
+# Keep the empty folder structure
+!/raw/dataset/.gitkeep
+!/dataset/.gitkeep
+!/data/datasets/
+!/data/datasets/.gitkeep
+
+# Virtual environments
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+/benchmark_analysis/dist/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Secrets
+.env
+
+# OS
+.DS_Store

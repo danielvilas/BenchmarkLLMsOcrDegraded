@@ -1,0 +1,30 @@
+paths:
+  raw_dataset: raw/dataset
+  ciena_results: raw/ciena_results
+  task_datasets: data/datasets
+  metrics: out/metrics
+  figures: out/figures
+  tables: out/tables
+
+# Column names in raw/dataset (adjust to the real file)
+dataset:
+  file: null            # e.g. full_dataset.csv; null = the only file in raw/dataset
+  id_col: id
+  text_col: text
+  event_col: has_event  # 0/1 or true/false
+  labels_col: labels    # list, or delimited string (see labels_sep)
+  labels_sep: ";"       # used only when labels are stored as a string
+
+tasks:
+  detection: detection           # task name as used by CIENA_LLM
+  classification: classification
+
+# Filled in after step 2
+models: []
+
+# Closed label catalogue for the multi-label task
+labels: []
+
+evaluation:
+  bootstrap_iterations: 1000
+  seed: 42
