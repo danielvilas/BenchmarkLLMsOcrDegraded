@@ -2,22 +2,28 @@ paths:
   raw_dataset: raw/dataset
   ciena_results: raw/ciena_results
   task_datasets: data/datasets
+  checks: data/checks   # internal check reports, not for the paper
   metrics: out/metrics
   figures: out/figures
   tables: out/tables
 
 # Column names in raw/dataset (adjust to the real file)
 dataset:
-  file: null            # e.g. full_dataset.csv; null = the only file in raw/dataset
-  id_col: id
+  file: full_ds.csv     # null = the only file in raw/dataset
+  id_col: file_name     # not unique: some pages have several rows
   text_col: text
-  event_col: has_event  # 0/1 or true/false
+  event_col: has_sequia  # 0/1 or true/false
   labels_col: labels    # list, or delimited string (see labels_sep)
   labels_sep: ";"       # used only when labels are stored as a string
 
 tasks:
   detection: detection           # task name as used by CIENA_LLM
   classification: classification
+
+# Existing folders in data/datasets checked by step 0
+task_folders:
+  detection: detect
+  classification: classify
 
 # Filled in after step 2
 models: []

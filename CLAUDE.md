@@ -36,14 +36,15 @@ raw/            read-only inputs (never modified)
 data/           intermediate artefacts (reproducible, except the two folders below)
   datasets/{detection,classification}/  task datasets built by script 01
   datasets/{detect,classify}/           pre-existing copies (full_ds.csv, json/, PDF/); no script builds them, do NOT delete
-out/            final results
+  checks/           reports of internal checks
+out/            final results, only artefacts that may go in the paper
   metrics/  figures/  tables/
 config/config.yaml  paths, column names, models, label catalogue
 .venv/          virtual environment, created and managed by the user
 benchmark_analysis/       Poetry project (pyproject.toml, poetry.toml, poetry.lock)
   src/benchmark_analysis/   the package, with ALL the logic
     config.py               load_config(), project_path() (finds the repo root via config/config.yaml)
-    io/                     datasets.py (source dataset), ciena.py (CIENA_LLM output)
+    io/                     datasets.py (source dataset), consistency.py (raw vs. task folders), ciena.py (CIENA_LLM output)
     metrics/                detection, classification, cascade
     viz/                    plots
   tests/                    pytest, mirrors the package structure
@@ -55,6 +56,7 @@ notebooks/      exploration only
 
 - **`raw/` is read-only.** Never modify, rename or delete anything in it.
 - Everything the scripts write to `data/` must be reproducible from `raw/`. `data/datasets/detect/` and `data/datasets/classify/` are the exception (see Folder layout).
+- `out/` holds only artefacts that may go in the scientific paper. Internal checks, inventories and other intermediate files go in `data/`.
 - Paths, column names, model list and labels come from `config/config.yaml`; never hardcode paths.
 - All logic lives in the `benchmark_analysis` package; `scripts/` only orchestrate (load config → call package functions → save/print). Scripts import from the package, never from each other.
 - Package functions take and return DataFrames/paths and do no printing; printing belongs in scripts.
@@ -75,6 +77,7 @@ notebooks/      exploration only
 
 | Step | Script | Input | Output |
 |---|---|---|---|
+| 0 | `scripts/00_check_task_datasets.py` | `raw/dataset/`, `data/datasets/{detect,classify}/` | `data/checks/task_dataset_problems.csv` (header only if all is OK); exit code 1 on problems |
 | 1 | `scripts/01_build_task_datasets.py` | `raw/dataset/` | `data/datasets/detection/`, `data/datasets/classification/` |
 | 2 | `scripts/02_inspect_ciena_results.py` | `raw/ciena_results/` | `out/tables/ciena_inventory.csv` + JSON schema summary on stdout |
 | 3 | parse results (TODO) | JSON + task datasets | `data/predictions/{task}.parquet` (one row per ground-truth row × model) |
@@ -145,7 +148,7 @@ Decisions:
 
 ## Current status
 
-- `config/config.yaml` still has placeholder column names, and the loader expects one text column and one labels
+- `config/config.yaml` still has placeholder text and labels columns, and the loader expects one text column and one labels
   column. Script 01 is outdated and will be rewritten for the format above
   (the loader also rejects duplicate IDs, which must now be allowed).
 - `raw/ciena_results/` is empty, so step 2 has nothing to inspect yet.
@@ -156,6 +159,7 @@ Decisions:
 # run from the repo root
 source .venv/bin/activate                      # required first; created by the user with: python3.12 -m venv .venv
 poetry -C benchmark_analysis install           # installs into the active .venv
+python scripts/00_check_task_datasets.py
 python scripts/01_build_task_datasets.py
 python scripts/02_inspect_ciena_results.py
 python -m pytest benchmark_analysis

@@ -70,6 +70,7 @@ This installs the package in editable mode.
 Scripts live in `scripts/` and are run from the root, with the virtual environment active:
 
 ```bash
+python scripts/00_check_task_datasets.py    # data/datasets/{detect,classify} vs raw/dataset
 python scripts/01_build_task_datasets.py    # raw/dataset -> data/datasets/{task}/
 python scripts/02_inspect_ciena_results.py  # inventory of raw/ciena_results
 ```
