@@ -1,11 +1,13 @@
 # Dataset: never commit (ground truth, OCR text, PDFs and any copies or derived files)
 full_ds.csv
 /raw/dataset/**
+/raw/ciena_results/**
 /dataset/**
 /data/**
 
 # Keep the empty folder structure
 !/raw/dataset/.gitkeep
+!/raw/ciena_results/.gitkeep
 !/dataset/.gitkeep
 !/data/datasets/
 !/data/datasets/.gitkeep

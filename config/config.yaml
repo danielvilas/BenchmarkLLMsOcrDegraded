@@ -16,11 +16,7 @@ dataset:
   labels_col: labels    # list, or delimited string (see labels_sep)
   labels_sep: ";"       # used only when labels are stored as a string
 
-tasks:
-  detection: detection           # task name as used by CIENA_LLM
-  classification: classification
-
-# Task folders in data/datasets, built by step 1 and checked by step 0
+# Task folders in data/datasets (built by step 1, checked by step 0) and in raw/ciena_results (checked by step 2)
 task_folders:
   detection: detect
   classification: classify
@@ -31,8 +27,40 @@ task_columns:
   detection: [file_name, publication_date, has_sequia]
   classification: [file_name, publication_date, agrocultura, ganaderia, hidrologia, energia]
 
-# Filled in after step 2
-models: []
+# CIENA_LLM runs: raw/ciena_results/<task folder>/<model>-<summary strategy>/
+# Every task must have one folder per model x summary strategy (checked by step 2).
+# `label`: name to show in tables and figures; edit it freely (folder names and keys stay as they are).
+models:
+  bestf1:
+    llm: qwen2.5:72b-instruct-q4_K_M    # llm.name in the run's ciena_config.yaml
+    label: qwen25.72b.cot
+  bestf13:
+    llm: qwen3:32b
+    label: qwen3.32b.cot
+  deepseek:
+    llm: deepseek-r1:8b
+    label: deepseek-r1.8b
+  efficient:
+    llm: qwen2.5:7b-instruct-q4_K_M
+    label: qwen25.7b
+  efficient3:
+    llm: qwen3:8b
+    label: qwen3.8b
+  fastest:
+    llm: qwen2.5:3b-instruct-q4_K_M
+    label: qwen25.3b
+
+# Summary strategy: how the summarization step of CIENA_LLM was run
+summary_strategies:
+  no-summary:
+    label: no-summary
+    description: summarization step disabled
+  summary:
+    label: summary
+    description: summarization step enabled, standard prompt (language en)
+  summary-expert:
+    label: summary-expert
+    description: summarization step enabled, expert prompt (language en-expert)
 
 # Closed label catalogue for the multi-label task (raw column names: agriculture, livestock, hydrology, energy).
 # Script 01 merges the rows of a page into one with the union of these labels.

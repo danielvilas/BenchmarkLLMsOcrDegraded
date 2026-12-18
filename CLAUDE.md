@@ -20,7 +20,7 @@ The event of interest is **drought** (`sequía`), and the labels are its impact 
   - `full_ds.csv`: ground truth for both tasks (event flag and labels). It does not contain the text.
   - `json/`: one JSON per page with the OCR text; this is the input format CIENA_LLM needs.
   - `PDF/`: the original page PDFs, for reference and manual checks.
-- `raw/ciena_results/`: CIENA_LLM output as-is. One folder per **model × task**, each with several JSON files.
+- `raw/ciena_results/`: CIENA_LLM output as-is. One folder per **task × model × summary strategy** (see "CIENA_LLM results format").
 
 Task datasets derived from `raw/dataset/`:
 - `detection`: all rows, balanced (49% with event / 51% without, one row per page).
@@ -33,7 +33,7 @@ Task datasets derived from `raw/dataset/`:
 ```
 raw/            read-only inputs (never modified)
   dataset/        full_ds.csv, json/, PDF/
-  ciena_results/  CIENA_LLM output, one folder per model × task
+  ciena_results/  CIENA_LLM output: <task folder>/<model>-<summary strategy>/
 data/           intermediate artefacts (reproducible from raw/ by the scripts)
   datasets/{detect,classify}/  task datasets built by script 01: full_ds.csv (task rows, only the columns in
                                config `task_columns`), json/ and PDF/ (copies of the raw files of those pages)
@@ -80,7 +80,7 @@ notebooks/      exploration only
 |---|---|---|---|
 | 0 | `scripts/00_check_task_datasets.py`, run after step 1 (task `full_ds.csv` columns and rows, json/ and PDF/ files vs. raw, number of files = number of instances) | `raw/dataset/`, `data/datasets/{detect,classify}/` | `data/checks/task_dataset_problems.csv` (header only if all is OK); exit code 1 on problems |
 | 1 | `scripts/01_build_task_datasets.py` (`--overwrite` to replace existing folders) | `raw/dataset/` | `data/datasets/{detect,classify}/`, `data/checks/task_dataset_dropped_rows.csv` |
-| 2 | `scripts/02_inspect_ciena_results.py` | `raw/ciena_results/` | `out/tables/ciena_inventory.csv` + JSON schema summary on stdout |
+| 2 | `scripts/02_inspect_ciena_results.py` (one run folder per model × summary strategy in every task) | `raw/ciena_results/` | `data/checks/ciena_run_folders.csv`; exit code 1 on missing or unexpected folders |
 | 3 | parse results (TODO) | JSON + task datasets | `data/predictions/{task}.parquet` (one row per page × model) |
 | 4 | detection metrics (TODO) | predictions | `out/metrics/detection.csv` |
 | 5 | classification metrics (TODO) | predictions | `out/metrics/classification.csv`, `classification_per_label.csv` |
@@ -158,18 +158,35 @@ Decisions:
 
 ## CIENA_LLM results format (`raw/ciena_results/`)
 
-> TODO: fill in after running step 2.
-> - Folder naming pattern (e.g. `<task>/<model>`):
-> - Which JSON files each folder contains and what each holds:
-> - Fields for text ID, prediction and raw output:
-> - Multiple runs / seeds / prompts per model?
+- Layout: `<task folder>/<model>-<summary strategy>/`, task folders `detect/` and `classify/` (config `task_folders`).
+- **6 models × 3 summary strategies = 18 runs per task.** Keys, LLMs and display labels in config `models` and
+  `summary_strategies`; use the `label` fields for anything shown in the paper, never the folder names.
+
+  | Model key | LLM (`llm.name` in `ciena_config.yaml`) |
+  |---|---|
+  | `bestf1` | qwen2.5:72b-instruct-q4_K_M |
+  | `bestf13` | qwen3:32b |
+  | `deepseek` | deepseek-r1:8b |
+  | `efficient` | qwen2.5:7b-instruct-q4_K_M |
+  | `efficient3` | qwen3:8b |
+  | `fastest` | qwen2.5:3b-instruct-q4_K_M |
+
+- Summary strategies differ only in `steps.summarization`: `no-summary` (disabled), `summary` (enabled, prompt
+  language `en`), `summary-expert` (enabled, prompt language `en-expert`). Detection and classification runs differ in
+  `extraction_task` (`event` / `impact`). All runs: temperature 0, seed 42, context 32768, CoT extraction prompt.
+- Files in each run folder: `ciena_config.yaml`, `summary.csv`, `execution_times.json`, `parsing_errors.json`,
+  `excluded_problematic_articles.csv`; some runs also have `slurm/` (job logs).
+- `detect/detect-efficient-summary-expert/` holds only an empty `ciena_config.yaml`: not a run; step 2 reports it.
+
+> TODO: describe `summary.csv` (fields for page ID, prediction and raw output), `parsing_errors.json` and
+> `excluded_problematic_articles.csv`.
 
 ## Current status
 
 - `config/config.yaml` still has placeholder `text_col`, `labels_col` and `labels_sep`. They and the old loader in
   `io/datasets.py` (`normalise_dataset`, `build_task_datasets`, `sanity_report`) are unused and outdated: the labels are
   four 0/1 columns, the text is in the JSON files, and duplicate IDs must be allowed.
-- `raw/ciena_results/` is empty, so step 2 has nothing to inspect yet.
+- `io/ciena.py`: `inventory`, `schema_examples` and `json_schema` are from the first version of step 2 and unused.
 
 ## Commands
 

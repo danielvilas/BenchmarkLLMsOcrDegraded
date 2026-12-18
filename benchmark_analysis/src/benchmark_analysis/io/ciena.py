@@ -49,3 +49,41 @@ def schema_examples(base: Path, inv: pd.DataFrame) -> dict[str, str]:
         except json.JSONDecodeError as e:
             examples[f"{row.file} (example: {row.folder})"] = f"!!! invalid JSON: {e}"
     return examples
+
+
+RUN_OK = "ok"
+RUN_MISSING = "missing"
+RUN_UNEXPECTED = "unexpected"
+
+
+def run_folder_name(model: str, summary_strategy: str) -> str:
+    """Folder of a CIENA_LLM run inside its task folder: <model>-<summary strategy>."""
+    return f"{model}-{summary_strategy}"
+
+
+def check_run_folders(
+    base: Path, task_folders: dict[str, str], models: list[str], summary_strategies: list[str]
+) -> pd.DataFrame:
+    """Compare the run folders in base/<task folder>/ with the expected model x summary strategy grid.
+
+    One row per task and folder: task, folder, model, summary_strategy (empty for unexpected folders),
+    files (number of files directly in the folder, 0 if missing) and status:
+    ok, missing (expected but absent) or unexpected (present but not in the grid).
+    """
+    expected = {run_folder_name(m, c): (m, c) for m in models for c in summary_strategies}
+    rows = []
+    for task, folder in task_folders.items():
+        task_dir = base / folder
+        present = {p.name: p for p in task_dir.iterdir() if p.is_dir()} if task_dir.is_dir() else {}
+        for name in sorted(set(expected) | set(present)):
+            model, summary_strategy = expected.get(name, ("", ""))
+            path = present.get(name)
+            rows.append({
+                "task": task,
+                "folder": f"{folder}/{name}",
+                "model": model,
+                "summary_strategy": summary_strategy,
+                "files": sum(1 for p in path.iterdir() if p.is_file()) if path else 0,
+                "status": RUN_OK if name in expected and path else RUN_MISSING if path is None else RUN_UNEXPECTED,
+            })
+    return pd.DataFrame(rows, columns=["task", "folder", "model", "summary_strategy", "files", "status"])

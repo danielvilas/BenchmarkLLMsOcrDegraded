@@ -17,7 +17,7 @@ Evaluation of CIENA_LLM results on two tasks: event detection (binary) and multi
 ├── config/config.yaml          paths, column names, models, labels
 ├── raw/                        read-only inputs
 │   ├── dataset/                  full dataset
-│   └── ciena_results/            CIENA_LLM output, one folder per model × task
+│   └── ciena_results/            CIENA_LLM output: <task>/<model>-<summary strategy>/
 ├── data/                       intermediate artefacts (reproducible)
 ├── out/                        final results (metrics/, figures/, tables/)
 └── notebooks/                  exploration
@@ -72,7 +72,7 @@ Scripts live in `scripts/` and are run from the root, with the virtual environme
 ```bash
 python scripts/01_build_task_datasets.py    # raw/dataset -> data/datasets/{detect,classify}/ (--overwrite to replace)
 python scripts/00_check_task_datasets.py    # checks data/datasets/{detect,classify} against raw/dataset
-python scripts/02_inspect_ciena_results.py  # inventory of raw/ciena_results
+python scripts/02_inspect_ciena_results.py  # one run folder per model x summary strategy in raw/ciena_results
 ```
 
 The package finds `config/config.yaml` by searching upwards from the working directory.
