@@ -78,7 +78,7 @@ notebooks/      exploration only
 
 | Step | Script | Input | Output |
 |---|---|---|---|
-| 0 | `scripts/00_check_task_datasets.py`, run after step 1 (task `full_ds.csv` columns and rows, json/ and PDF/ files vs. raw) | `raw/dataset/`, `data/datasets/{detect,classify}/` | `data/checks/task_dataset_problems.csv` (header only if all is OK); exit code 1 on problems |
+| 0 | `scripts/00_check_task_datasets.py`, run after step 1 (task `full_ds.csv` columns and rows, json/ and PDF/ files vs. raw, number of files = number of instances) | `raw/dataset/`, `data/datasets/{detect,classify}/` | `data/checks/task_dataset_problems.csv` (header only if all is OK); exit code 1 on problems |
 | 1 | `scripts/01_build_task_datasets.py` (`--overwrite` to replace existing folders) | `raw/dataset/` | `data/datasets/{detect,classify}/`, `data/checks/task_dataset_dropped_rows.csv` |
 | 2 | `scripts/02_inspect_ciena_results.py` | `raw/ciena_results/` | `out/tables/ciena_inventory.csv` + JSON schema summary on stdout |
 | 3 | parse results (TODO) | JSON + task datasets | `data/predictions/{task}.parquet` (one row per page × model) |

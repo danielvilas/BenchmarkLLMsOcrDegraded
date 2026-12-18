@@ -5,7 +5,8 @@ For each task folder:
   raw rows the task needs (all for detection, has_sequia=True for classification),
   one per page, in the same order and with the same values (labels: union over the page's rows);
 - for every one of those rows, the JSON and PDF exist in the task and raw folders and are identical;
-- there are no other files in json/ and PDF/.
+- there are no other files in json/ and PDF/;
+- at the end, the number of files in json/ and in PDF/ equals the number of rows of full_ds.csv.
 Exits with code 1 if any problem is found.
 """
 import sys
@@ -15,6 +16,7 @@ import pandas as pd
 from benchmark_analysis.config import load_config, project_path
 from benchmark_analysis.io.consistency import (
     OK,
+    check_file_counts,
     check_task_columns,
     check_task_files,
     check_task_rows,
@@ -38,6 +40,7 @@ def main() -> int:
     print(f"Loaded {src.name}: {len(df)} rows, {df[cols['id_col']].nunique()} distinct pages")
 
     problems = []
+    instances = {}  # task -> rows of its full_ds.csv
     for task, folder in cfg["task_folders"].items():
         task_dir = datasets_dir / folder
         rows = expected_rows(df, task, cols["id_col"], cols["event_col"])
@@ -48,6 +51,7 @@ def main() -> int:
         task_csv = task_dir / src.name
         if task_csv.is_file():
             task_df = read_csv_text(task_csv)
+            instances[task] = len(task_df)
             columns = cfg["task_columns"][task]
             bad_cols = check_task_columns(task_df, columns)
             expected = task_table(df, task, columns, cols["id_col"], cols["event_col"], cfg["labels"])
@@ -72,6 +76,16 @@ def main() -> int:
         problems.append(pd.DataFrame(
             [{"task": task, "text_id": p.stem, "file_type": p.parent.name, "status": "unexpected"} for p in extra]
         ))
+
+    # Number of files vs. number of instances
+    counts = pd.concat(
+        [check_file_counts(datasets_dir / cfg["task_folders"][task], n).assign(task=task)
+         for task, n in instances.items()],
+        ignore_index=True,
+    )[["task", "file_type", "files", "instances", "status"]]
+    print(f"\n=== File counts ===\n{counts.to_string(index=False)}")
+    bad = counts[counts["status"] != OK]
+    problems.append(bad.assign(detail=bad["files"].astype(str) + " files, " + bad["instances"].astype(str) + " instances"))
 
     report = pd.concat(problems, ignore_index=True).reindex(columns=REPORT_COLUMNS)
     report["csv_line"] = report["csv_line"].astype("Int64")

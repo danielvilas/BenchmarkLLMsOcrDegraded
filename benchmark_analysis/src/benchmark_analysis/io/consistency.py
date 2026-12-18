@@ -105,3 +105,18 @@ def check_task_rows(expected: pd.DataFrame, task_df: pd.DataFrame, columns: list
             if diff:
                 rows.append((line, expected[id_col].iat[i], "different_values", ";".join(diff)))
     return pd.DataFrame(rows, columns=["csv_line", "text_id", "status", "detail"])
+
+
+def check_file_counts(task_dir: Path, instances: int) -> pd.DataFrame:
+    """Compare the number of files in each of the task's json/ and PDF/ folders with its number of instances
+    (rows of its full_ds.csv). Hidden files (e.g. .DS_Store) are not counted.
+
+    One row per folder: file_type, files, instances, status (`ok` or `count_mismatch`).
+    """
+    rows = []
+    for folder in FILE_TYPES:
+        path = task_dir / folder
+        files = sum(1 for p in path.iterdir() if p.is_file() and not p.name.startswith(".")) if path.is_dir() else 0
+        rows.append({"file_type": folder, "files": files, "instances": instances,
+                     "status": OK if files == instances else "count_mismatch"})
+    return pd.DataFrame(rows, columns=["file_type", "files", "instances", "status"])

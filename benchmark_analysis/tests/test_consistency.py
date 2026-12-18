@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from benchmark_analysis.io.consistency import (
+    check_file_counts,
     check_task_columns,
     check_task_files,
     check_task_rows,
@@ -84,3 +85,13 @@ def test_read_csv_text(tmp_path):
     p = tmp_path / "x.csv"
     p.write_text("a,b\n01,\n")
     assert read_csv_text(p).values.tolist() == [["01", ""]]
+
+
+def test_check_file_counts(tmp_path):
+    write(tmp_path, "a")
+    write(tmp_path, "b")
+    (tmp_path / "json" / ".DS_Store").write_text("")  # hidden: not counted
+    (tmp_path / "PDF" / "b.pdf").unlink()
+    result = check_file_counts(tmp_path, 2)
+    assert result.values.tolist() == [["json", 2, 2, "ok"], ["PDF", 1, 2, "count_mismatch"]]
+    assert check_file_counts(tmp_path / "missing", 0)["status"].eq("ok").all()
