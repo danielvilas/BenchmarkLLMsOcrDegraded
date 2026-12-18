@@ -20,10 +20,15 @@ tasks:
   detection: detection           # task name as used by CIENA_LLM
   classification: classification
 
-# Existing folders in data/datasets checked by step 0
+# Task folders in data/datasets, built by step 1 and checked by step 0
 task_folders:
   detection: detect
   classification: classify
+
+# Columns that each task's full_ds.csv must have (exactly these), built by step 1, checked by step 0
+task_columns:
+  detection: [file_name, news_date, has_sequia]
+  classification: [file_name, news_date, agrocultura, ganaderia, hidrologia, energia]
 
 # Filled in after step 2
 models: []

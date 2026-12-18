@@ -1,39 +1,50 @@
-"""Step 1: raw/dataset -> data/datasets/{detection,classification}/dataset.parquet"""
+"""Step 1: build data/datasets/{detect,classify} from raw/dataset.
+
+For each task: full_ds.csv with the task's rows (all for detection, has_sequia=True for
+classification) and only its columns (config: task_columns), plus a copy of the JSON and PDF
+of each page. Existing task folders are replaced only with --overwrite.
+Check the result with scripts/00_check_task_datasets.py.
+"""
+import argparse
+import sys
+
 from benchmark_analysis.config import load_config, project_path
-from benchmark_analysis.io.datasets import (
-    build_task_datasets,
-    find_dataset_file,
-    normalise_dataset,
-    read_table,
-    sanity_report,
-)
+from benchmark_analysis.io.consistency import read_csv_text
+from benchmark_analysis.io.datasets import find_dataset_file
+from benchmark_analysis.io.task_datasets import build_task_dataset, task_table
 
 
-def main() -> None:
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--overwrite", action="store_true", help="replace existing task folders")
+    args = parser.parse_args()
+
     cfg = load_config()
-    src = find_dataset_file(project_path(cfg["paths"]["raw_dataset"]), cfg["dataset"]["file"])
-    raw = read_table(src)
-    print(f"Loaded {src.name}: {len(raw)} rows, columns={list(raw.columns)}")
+    cols = cfg["dataset"]
+    raw_dir = project_path(cfg["paths"]["raw_dataset"])
+    datasets_dir = project_path(cfg["paths"]["task_datasets"])
+    src = find_dataset_file(raw_dir, cols["file"])
+    df = read_csv_text(src)
+    print(f"Loaded {src.name}: {len(df)} rows")
 
-    df = normalise_dataset(raw, cfg["dataset"])
-    tasks = build_task_datasets(df)
+    existing = [datasets_dir / f for f in cfg["task_folders"].values() if (datasets_dir / f).exists()]
+    if existing and not args.overwrite:
+        print(f"Task folders already exist: {[str(p) for p in existing]}. Use --overwrite to replace them.")
+        return 1
 
-    out_root = project_path(cfg["paths"]["task_datasets"])
-    for task in ("detection", "classification"):
-        frame = getattr(tasks, task)
-        path = out_root / task / "dataset.parquet"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        frame.to_parquet(path, index=False)
-        print(f"{task}: {len(frame)} rows -> {path}")
+    tables = {
+        task: task_table(df, task, cfg["task_columns"][task], cols["id_col"], cols["event_col"])
+        for task in cfg["task_folders"]
+    }
+    assert set(tables["classification"][cols["id_col"]]) <= set(tables["detection"][cols["id_col"]])
 
-    labels = tasks.classification["labels"].explode().value_counts()
-    print(f"\nDetection positive rate: {tasks.detection['has_event'].mean():.3f}")
-    print(f"Classification: {labels.size} distinct labels, "
-          f"mean {tasks.classification['labels'].str.len().mean():.2f} labels/text")
-    print(labels.to_string())
-    for w in sanity_report(df, tasks):
-        print(f"WARNING: {w}")
+    for task, folder in cfg["task_folders"].items():
+        table = tables[task]
+        out = build_task_dataset(table, cols["id_col"], raw_dir, datasets_dir / folder, src.name)
+        print(f"{task}: {len(table)} rows, {table[cols['id_col']].nunique()} pages, "
+              f"columns {list(table.columns)} -> {out}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

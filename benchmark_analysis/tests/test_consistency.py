@@ -1,7 +1,14 @@
 import pandas as pd
 import pytest
 
-from benchmark_analysis.io.consistency import check_task_files, expected_rows, unexpected_files
+from benchmark_analysis.io.consistency import (
+    check_task_columns,
+    check_task_files,
+    check_task_rows,
+    expected_rows,
+    read_csv_text,
+    unexpected_files,
+)
 
 DF = pd.DataFrame({"id": ["a", "b", "a"], "ev": [True, False, True]})
 
@@ -41,3 +48,39 @@ def test_unexpected_files(tmp_path):
     (tmp_path / "json" / ".DS_Store").write_text("")
     rows = expected_rows(DF, "classification", "id", "ev")
     assert [p.name for p in unexpected_files(rows, tmp_path)] == ["b.json", "b.pdf"]
+
+
+COLUMNS = ["file_name", "news_date", "has_sequia"]
+RAW = pd.DataFrame({"file_name": ["a", "b", "c"], "news_date": ["1", "2", "3"], "has_sequia": ["True"] * 3})
+
+
+def test_check_task_columns():
+    task = pd.DataFrame(columns=["file_name", "news_date", "ubicacion"])
+    result = check_task_columns(task, COLUMNS)
+    assert result.values.tolist() == [["missing_column", "has_sequia"], ["extra_column", "ubicacion"]]
+    assert check_task_columns(RAW, COLUMNS).empty
+
+
+def test_check_task_rows_ok():
+    assert check_task_rows(RAW, RAW.copy(), COLUMNS).empty
+
+
+def test_check_task_rows_problems():
+    task = RAW.copy()
+    task.loc[1, "news_date"] = "x"
+    task.loc[2, "file_name"] = "z"
+    task = pd.concat([task, RAW.iloc[[0]]], ignore_index=True)
+    result = check_task_rows(RAW, task, COLUMNS)
+    assert result[["csv_line", "status", "detail"]].values.tolist() == [
+        [3, "different_values", "news_date"],
+        [4, "wrong_file", "expected c"],
+        [5, "extra_row", ""],
+    ]
+    missing = check_task_rows(RAW, RAW.iloc[:2], COLUMNS)
+    assert missing[["csv_line", "text_id", "status"]].values.tolist() == [[4, "c", "missing_row"]]
+
+
+def test_read_csv_text(tmp_path):
+    p = tmp_path / "x.csv"
+    p.write_text("a,b\n01,\n")
+    assert read_csv_text(p).values.tolist() == [["01", ""]]
