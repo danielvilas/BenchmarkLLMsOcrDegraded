@@ -2,16 +2,20 @@
 
 For each task: full_ds.csv with the task's rows (all for detection, has_sequia=True for
 classification) and only its columns (config: task_columns), plus a copy of the JSON and PDF
-of each page. Existing task folders are replaced only with --overwrite.
+of each page. Each page gets one row: the raw rows of a page (one per location) are merged, with the
+union of their labels (config: labels); the rows merged into another are saved, with all their raw
+columns, in data/checks/task_dataset_dropped_rows.csv. Existing task folders are replaced only with --overwrite.
 Check the result with scripts/00_check_task_datasets.py.
 """
 import argparse
 import sys
 
+import pandas as pd
+
 from benchmark_analysis.config import load_config, project_path
 from benchmark_analysis.io.consistency import read_csv_text
 from benchmark_analysis.io.datasets import find_dataset_file
-from benchmark_analysis.io.task_datasets import build_task_dataset, task_table
+from benchmark_analysis.io.task_datasets import build_task_dataset, dropped_rows, task_table
 
 
 def main() -> int:
@@ -33,16 +37,29 @@ def main() -> int:
         return 1
 
     tables = {
-        task: task_table(df, task, cfg["task_columns"][task], cols["id_col"], cols["event_col"])
+        task: task_table(df, task, cfg["task_columns"][task], cols["id_col"], cols["event_col"], cfg["labels"])
         for task in cfg["task_folders"]
     }
     assert set(tables["classification"][cols["id_col"]]) <= set(tables["detection"][cols["id_col"]])
+    assert all(t[cols["id_col"]].is_unique for t in tables.values())
+
+    dropped = pd.concat(
+        [dropped_rows(df, task, cfg["task_columns"][task], cols["id_col"], cols["event_col"], cfg["labels"])
+         for task in cfg["task_folders"]],
+        ignore_index=True,
+    )
 
     for task, folder in cfg["task_folders"].items():
         table = tables[task]
         out = build_task_dataset(table, cols["id_col"], raw_dir, datasets_dir / folder, src.name)
-        print(f"{task}: {len(table)} rows, {table[cols['id_col']].nunique()} pages, "
+        reasons = dropped.loc[dropped["task"] == task, "reason"].value_counts().to_dict()
+        print(f"{task}: {len(table)} rows, one per page (rows merged: {reasons}), "
               f"columns {list(table.columns)} -> {out}")
+
+    dropped_csv = project_path(cfg["paths"]["checks"]) / "task_dataset_dropped_rows.csv"
+    dropped_csv.parent.mkdir(parents=True, exist_ok=True)
+    dropped.to_csv(dropped_csv, index=False)
+    print(f"Dropped rows: {len(dropped)} -> {dropped_csv}")
     return 0
 
 

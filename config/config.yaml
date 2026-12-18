@@ -27,14 +27,16 @@ task_folders:
 
 # Columns that each task's full_ds.csv must have (exactly these), built by step 1, checked by step 0
 task_columns:
-  detection: [file_name, news_date, has_sequia]
-  classification: [file_name, news_date, agrocultura, ganaderia, hidrologia, energia]
+# publication_date is derived by script 01 from file_name (raw news_date has transcription errors)
+  detection: [file_name, publication_date, has_sequia]
+  classification: [file_name, publication_date, agrocultura, ganaderia, hidrologia, energia]
 
 # Filled in after step 2
 models: []
 
-# Closed label catalogue for the multi-label task
-labels: []
+# Closed label catalogue for the multi-label task (raw column names: agriculture, livestock, hydrology, energy).
+# Script 01 merges the rows of a page into one with the union of these labels.
+labels: [agrocultura, ganaderia, hidrologia, energia]
 
 evaluation:
   bootstrap_iterations: 1000

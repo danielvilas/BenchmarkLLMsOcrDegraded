@@ -23,8 +23,9 @@ The event of interest is **drought** (`sequía`), and the labels are its impact 
 - `raw/ciena_results/`: CIENA_LLM output as-is. One folder per **model × task**, each with several JSON files.
 
 Task datasets derived from `raw/dataset/`:
-- `detection`: all rows, balanced 50% with event / 50% without event.
+- `detection`: all rows, balanced (49% with event / 51% without, one row per page).
 - `classification`: subset of detection containing only the rows with the event.
+- In both, **one row per page**: the raw rows of a page are merged, with the union of their labels (see "Decisions" below).
   → Classification IDs must be a subset of detection IDs. Always assert this.
 
 ## Folder layout
@@ -36,7 +37,7 @@ raw/            read-only inputs (never modified)
 data/           intermediate artefacts (reproducible from raw/ by the scripts)
   datasets/{detect,classify}/  task datasets built by script 01: full_ds.csv (task rows, only the columns in
                                config `task_columns`), json/ and PDF/ (copies of the raw files of those pages)
-  checks/           reports of internal checks
+  checks/           reports of internal checks; task_dataset_dropped_rows.csv: rows script 01 left out
 out/            final results, only artefacts that may go in the paper
   metrics/  figures/  tables/
 config/config.yaml  paths, column names, models, label catalogue
@@ -78,17 +79,17 @@ notebooks/      exploration only
 | Step | Script | Input | Output |
 |---|---|---|---|
 | 0 | `scripts/00_check_task_datasets.py`, run after step 1 (task `full_ds.csv` columns and rows, json/ and PDF/ files vs. raw) | `raw/dataset/`, `data/datasets/{detect,classify}/` | `data/checks/task_dataset_problems.csv` (header only if all is OK); exit code 1 on problems |
-| 1 | `scripts/01_build_task_datasets.py` (`--overwrite` to replace existing folders) | `raw/dataset/` | `data/datasets/{detect,classify}/` |
+| 1 | `scripts/01_build_task_datasets.py` (`--overwrite` to replace existing folders) | `raw/dataset/` | `data/datasets/{detect,classify}/`, `data/checks/task_dataset_dropped_rows.csv` |
 | 2 | `scripts/02_inspect_ciena_results.py` | `raw/ciena_results/` | `out/tables/ciena_inventory.csv` + JSON schema summary on stdout |
-| 3 | parse results (TODO) | JSON + task datasets | `data/predictions/{task}.parquet` (one row per ground-truth row × model) |
+| 3 | parse results (TODO) | JSON + task datasets | `data/predictions/{task}.parquet` (one row per page × model) |
 | 4 | detection metrics (TODO) | predictions | `out/metrics/detection.csv` |
 | 5 | classification metrics (TODO) | predictions | `out/metrics/classification.csv`, `classification_per_label.csv` |
 | 6 | cascade analysis (TODO) | predictions | `out/metrics/cascade.csv` |
 | 7 | report (TODO) | metrics | `out/figures/`, `out/tables/` |
 
 ### Normalised prediction schema (step 3)
-- Detection: `row_id, text_id, model, y_true (0/1), y_pred (0/1/NaN), raw_output, parse_ok`
-- Classification: `row_id, text_id, model, y_true (list[str]), y_pred (list[str]), raw_output, parse_ok`
+- Detection: `text_id, model, y_true (0/1), y_pred (0/1/NaN), raw_output, parse_ok`
+- Classification: `text_id, model, y_true (list[str]), y_pred (list[str]), raw_output, parse_ok`
 
 ## Metrics
 
@@ -116,8 +117,12 @@ McNemar's test for pairwise model comparison on detection.
 | `file_name` | page ID; matches `json/<file_name>.json` and `PDF/<file_name>.pdf` |
 | `has_sequia` | event flag, `True` / `False` |
 | `agrocultura` (sic), `ganaderia`, `hidrologia`, `energia` | labels, one `0`/`1` column each: agriculture, livestock, hydrology, energy |
-| `news_date` | `DD/MM/YYYY`; the day can be `00` (unknown), so it does not always parse as a date |
+| `news_date` | `DD/MM/YYYY`; **not used**: transcription errors (see below). Use `publication_date` instead |
 | `ubicacion`, `latitud`, `longitud` | place and coordinates; often empty; not used by either task |
+
+`publication_date` is not in the raw CSV: script 01 derives it from the issue date in `file_name`
+(`<paper>_YYYY_MM_DD_page_NNNN[_EDITION]`), written as `DD/MM/YYYY`. Day `00` means the page comes from a **monthly PDF**
+(a whole month in one file), so there is no single day: 76 rows (*Hoy*, 1935, 1936 and 1939).
 
 `json/<file_name>.json`: schema.org `NewsArticle`; the OCR text is in `articleBody` (empty in 4 files).
 
@@ -125,16 +130,26 @@ The balanced detection split is the whole file; there is no sampling step.
 
 Things to watch:
 - **`file_name` is not unique**: 2442 rows but 2397 pages (1176 with event, 1221 without). 44 event pages have
-  2–3 rows, often one per location, and in 25 of them the labels differ between rows.
-  Counted by page, the balance is 49% / 51%.
-- **Events with no label**: 539 of the 1221 event rows have all four labels at 0. They mean
+  2–3 rows, usually one per location, with the impacts reported for that location; in 25 of them the labels
+  differ between rows. Counted by page, the balance is 49% / 51%. Script 01 merges them (see "Decisions").
+- **Events with no label**: 539 of the 1221 event rows (510 of the 1176 event pages) have all four labels at 0. They mean
   "drought with none of these impacts", not missing annotation.
-- **Rare label**: `energia` has only 23 positive rows, so its F1 (and macro F1) will be noisy.
+- **`news_date` is unreliable** (`notebooks/raw_dates.ipynb`): 2 rows are `-`, 30 are later than the publication
+  date (month or day mistyped, e.g. Aug 1989 written as October) and 23 earlier (2 with 1984 for 1989).
+  All are event rows. Formats and dates are otherwise valid.
+- **Rare label**: `energia` has only 23 positive pages, so its F1 (and macro F1) will be noisy.
 
 Decisions:
-- **Evaluation unit: the CSV row.** Keep duplicate `file_name` rows; never merge or deduplicate them. `file_name`
-  (`text_id`) is therefore not a unique key: use `row_id` (row position in `full_ds.csv`) as the key, and join
-  predictions to the ground truth many-to-one on `text_id`.
+- **Evaluation unit: the page.** Each task `full_ds.csv` has one row per page, so `file_name` (`text_id`) is the key.
+  The raw labels of a row are the impacts reported for its location, but the model reads the whole page and gives one
+  answer per page, so it should find every impact on the page: script 01 merges the raw rows of a page into the first
+  one, with the **union of their labels** (config `labels`). Every other task column must be equal across the page's
+  rows (script 01 fails otherwise). The per-location annotation (`ubicacion`) is not evaluated.
+  The merged rows are listed in `data/checks/task_dataset_dropped_rows.csv` (`reason`: `identical` or
+  `labels_merged`) and analysed in `notebooks/duplicate_rows.ipynb`.
+  Result: detection 2397 pages (1176 with event, 1221 without); classification 1176 pages, 25 of them with labels
+  merged from rows that differed (in 16, one row had no labels).
+- **Date: `publication_date`**, derived from `file_name`, replaces `news_date` in the task datasets.
 - **Empty label sets**: if both the true and the predicted set are empty, it is a correct match (Jaccard and
   per-sample F1 = 1). This does not apply to invalid outputs (`parse_ok=False`), which always count as errors.
 

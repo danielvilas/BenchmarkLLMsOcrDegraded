@@ -3,7 +3,7 @@
 For each task folder:
 - full_ds.csv has exactly the task's columns (config: task_columns), and its rows are the
   raw rows the task needs (all for detection, has_sequia=True for classification),
-  in the same order and with the same values;
+  one per page, in the same order and with the same values (labels: union over the page's rows);
 - for every one of those rows, the JSON and PDF exist in the task and raw folders and are identical;
 - there are no other files in json/ and PDF/.
 Exits with code 1 if any problem is found.
@@ -23,6 +23,7 @@ from benchmark_analysis.io.consistency import (
     unexpected_files,
 )
 from benchmark_analysis.io.datasets import find_dataset_file
+from benchmark_analysis.io.task_datasets import task_table
 
 REPORT_COLUMNS = ["task", "csv_line", "text_id", "file_type", "status", "detail"]
 
@@ -41,7 +42,7 @@ def main() -> int:
         task_dir = datasets_dir / folder
         rows = expected_rows(df, task, cols["id_col"], cols["event_col"])
         print(f"\n=== {task} ({task_dir}) ===")
-        print(f"Expected: {len(rows)} rows, {rows['text_id'].nunique()} distinct pages")
+        print(f"Expected pages: {rows['text_id'].nunique()}")
 
         # full_ds.csv: columns and rows
         task_csv = task_dir / src.name
@@ -49,7 +50,7 @@ def main() -> int:
             task_df = read_csv_text(task_csv)
             columns = cfg["task_columns"][task]
             bad_cols = check_task_columns(task_df, columns)
-            expected = df.iloc[rows["csv_line"] - 2].reset_index(drop=True)
+            expected = task_table(df, task, columns, cols["id_col"], cols["event_col"], cfg["labels"])
             bad_rows = check_task_rows(expected, task_df, columns)
             print(f"{task_csv.name}: {len(task_df)} rows, columns {list(task_df.columns)}")
             print(f"  missing columns: {bad_cols.loc[bad_cols['status'] == 'missing_column', 'detail'].tolist()}")
