@@ -82,6 +82,9 @@ For notebooks, select `.venv` as the kernel in VS Code / Jupyter.
 
 ## Data
 
+The source dataset (`raw/dataset/full_ds.csv`, JSON and PDF files) is described in [`Dataset.md`](Dataset.md).
+
+
 1. Put the full dataset in `raw/dataset/`.
 2. Copy the CIENA_LLM output folders, unchanged, into `raw/ciena_results/`.
 3. Set the dataset column names in `config/config.yaml`.

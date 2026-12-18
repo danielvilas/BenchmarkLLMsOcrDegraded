@@ -110,6 +110,9 @@ McNemar's test for pairwise model comparison on detection.
 
 ## Source dataset format (`raw/dataset/`)
 
+Full description for humans in `Dataset.md`; keep it in sync when the dataset facts below change.
+
+
 `full_ds.csv` (comma-separated, UTF-8), 2442 rows: 1221 with event, 1221 without.
 
 | Column | Meaning |
@@ -156,7 +159,7 @@ Decisions:
 ## CIENA_LLM results format (`raw/ciena_results/`)
 
 > TODO: fill in after running step 2.
-> - Folder naming pattern (e.g. `<model>_<task>`):
+> - Folder naming pattern (e.g. `<task>/<model>`):
 > - Which JSON files each folder contains and what each holds:
 > - Fields for text ID, prediction and raw output:
 > - Multiple runs / seeds / prompts per model?
