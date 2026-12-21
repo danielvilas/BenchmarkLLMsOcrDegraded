@@ -4,6 +4,7 @@ paths:
   task_datasets: data/datasets
   checks: data/checks   # internal check reports, not for the paper
   ocr_quality: data/ocr_quality   # UWR per page (step 3)
+  predictions: data/predictions   # one table per task: page x run, ground truth, prediction, UWR (step 4)
   metrics: out/metrics
   figures: out/figures
   tables: out/tables
@@ -66,6 +67,17 @@ summary_strategies:
 # Closed label catalogue for the multi-label task (raw column names: agriculture, livestock, hydrology, energy).
 # Script 01 merges the rows of a page into one with the union of these labels.
 labels: [agrocultura, ganaderia, hidrologia, energia]
+
+# Per label (dataset column): English name, used in data/predictions and the paper, and key in CIENA_LLM's
+# output (article_extracted_data in summary.csv)
+label_info:
+  agrocultura: {name: agriculture, ciena_key: agriculture}
+  ganaderia: {name: livestock, ciena_key: livestock}
+  hidrologia: {name: hydrology, ciena_key: hydrological_resources}
+  energia: {name: energy, ciena_key: energy}
+
+# Key of the detection answer in CIENA_LLM's output
+ciena_detection_key: drought
 
 # OCR quality: Unknown Words Ratio (library unknown_words_ratio), step 3
 uwr:

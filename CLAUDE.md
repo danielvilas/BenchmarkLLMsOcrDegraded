@@ -38,6 +38,8 @@ data/           intermediate artefacts (reproducible from raw/ by the scripts)
   datasets/{detect,classify}/  task datasets built by script 01: full_ds.csv (task rows, only the columns in
                                config `task_columns`), json/ and PDF/ (copies of the raw files of those pages)
   checks/           reports of internal checks; task_dataset_dropped_rows.csv: rows script 01 left out
+  ocr_quality/      page_quality.csv (UWR and image layer per page) and report.md, by script 03
+  predictions/      detection.parquet, classification.parquet (page x run columns), classification_onehot.parquet, invalid_outputs.csv and invalid_rates.csv, by script 04
 out/            final results, only artefacts that may go in the paper
   metrics/  figures/  tables/
 config/config.yaml  paths, column names, models, label catalogue
@@ -47,6 +49,7 @@ benchmark_analysis/       Poetry project (pyproject.toml, poetry.toml, poetry.lo
     config.py               load_config(), project_path() (finds the repo root via config/config.yaml)
     io/                     datasets.py (source dataset), texts.py (OCR text of the JSON files), pdf_images.py (image layer of the PDFs), task_datasets.py (builds the task folders), consistency.py (checks them against raw), ciena.py (CIENA_LLM output)
     ocr_quality.py          UWR (Unknown Words Ratio) of the page texts, page quality report
+    predictions.py          prediction tables: parse CIENA_LLM outputs, join ground truth and UWR
     metrics/                detection, classification, cascade
     viz/                    plots
   tests/                    pytest, mirrors the package structure
@@ -71,7 +74,7 @@ notebooks/      exploration only
 - Dependencies are managed only with Poetry (`poetry -C benchmark_analysis add ...`, `--group dev` for dev tools),
   including git dependencies (`add git+https://...@<tag>`); never `pip install` into the venv.
   Pin git dependencies to a tag or commit.
-- **Invalid model outputs**: if a model returns something unparseable or a label outside the catalogue, do NOT drop the row. Keep it with `parse_ok=False`, count it as an error in the metrics, and report the invalid rate per model.
+- **Invalid model outputs**: if a model returns something unparseable or a label outside the catalogue, do NOT drop the page. Keep it as a null cell in the run's column (reason in `data/predictions/invalid_outputs.csv`), count it as an error in the metrics, and report the invalid rate per model.
 - All code, identifiers, comments, column names and file names in English. Source columns in Spanish are renamed on load.
 - Python 3.11+, pandas, scikit-learn. Tests with pytest.
 
@@ -83,15 +86,28 @@ notebooks/      exploration only
 | 1 | `scripts/01_build_task_datasets.py` (`--overwrite` to replace existing folders) | `raw/dataset/` | `data/datasets/{detect,classify}/`, `data/checks/task_dataset_dropped_rows.csv` |
 | 2 | `scripts/02_inspect_ciena_results.py` (one run folder per model × summary strategy in every task) | `raw/ciena_results/` | `data/checks/ciena_run_folders.csv`; exit code 1 on missing or unexpected folders |
 | 3 | `scripts/03_page_quality.py`: UWR (Unknown Words Ratio, library `unknown_words_ratio`, config `uwr`) of each page's OCR text, and its PDF image layer (format, pixels, effective dpi, colour mode and depth, producer, digitization year = PDF creation year) | `raw/dataset/json/`, `raw/dataset/PDF/` | `data/ocr_quality/page_quality.csv` (one row per page), `data/ocr_quality/report.md` (papers compared, then per paper: UWR, image size and dpi, UWR by decade and image properties) |
-| 4 | parse results (TODO) | JSON + task datasets | `data/predictions/{task}.parquet` (one row per page × model) |
+| 4 | `scripts/04_build_predictions.py` (one table per task; invalid outputs are null cells) | `data/datasets/`, `raw/ciena_results/`, `data/ocr_quality/page_quality.csv` | `data/predictions/{detection,classification}.parquet` (one row per page, one column per run), `classification_onehot.parquet`, `invalid_outputs.csv`, `invalid_rates.csv` |
 | 5 | detection metrics (TODO) | predictions | `out/metrics/detection.csv` |
 | 6 | classification metrics (TODO) | predictions | `out/metrics/classification.csv`, `classification_per_label.csv` |
 | 7 | cascade analysis (TODO) | predictions | `out/metrics/cascade.csv` |
 | 8 | report (TODO) | metrics | `out/figures/`, `out/tables/` |
 
-### Normalised prediction schema (step 4)
-- Detection: `text_id, model, y_true (0/1), y_pred (0/1/NaN), raw_output, parse_ok`
-- Classification: `text_id, model, y_true (list[str]), y_pred (list[str]), raw_output, parse_ok`
+### Prediction tables (step 4)
+One row per page (key `file_name`), in the task dataset's order: `file_name`, `uwr`, `empty_text` (step 3), `y_true`,
+then **one column per CIENA_LLM run**, named `<model>-<summary strategy>` (config keys, as the run folder; use the
+config `label` fields for display), in config order (models, then summary strategies).
+- Detection: `y_true` int 0/1; run columns Int64 0/1.
+- Classification: `y_true` and run columns hold the list of label names (English names of config `label_info`:
+  agriculture, livestock, hydrology, energy), `[]` for no labels. Read back from Parquet they are numpy arrays.
+- Classification one-hot (`classification_onehot.parquet`, derived from the list table): `file_name, uwr, empty_text`,
+  `true_<label>` (int 0/1), then `<run>.<label>` (Int64 0/1) per run and label, in config order; an invalid
+  output is null in all four columns of its run.
+- A run cell is **null** where the output is invalid; it counts as an error in the metrics (never dropped). An output
+  is invalid if the page is missing from `summary.csv`, CIENA_LLM excluded it or recorded a parsing error for it, or
+  it is not a dict with exactly the expected keys, all boolean (a label outside the catalogue makes the whole output
+  invalid). The reasons and raw outputs are in `invalid_outputs.csv` (`task, file_name, model, summary_strategy,
+  parse_error, raw_output`), the rates per run in `invalid_rates.csv`. Current runs: 12 invalid in detection,
+  30 in classification (mostly deepseek).
 
 ## Metrics
 
@@ -162,7 +178,7 @@ Decisions:
   merged from rows that differed (in 16, one row had no labels).
 - **Date: `publication_date`**, derived from `file_name`, replaces `news_date` in the task datasets.
 - **Empty label sets**: if both the true and the predicted set are empty, it is a correct match (Jaccard and
-  per-sample F1 = 1). This does not apply to invalid outputs (`parse_ok=False`), which always count as errors.
+  per-sample F1 = 1). This does not apply to invalid outputs (null run cells, not `[]`), which always count as errors.
 
 ## CIENA_LLM results format (`raw/ciena_results/`)
 
@@ -184,10 +200,15 @@ Decisions:
   `extraction_task` (`event` / `impact`). All runs: temperature 0, seed 42, context 32768, CoT extraction prompt.
 - Files in each run folder: `ciena_config.yaml`, `summary.csv`, `execution_times.json`, `parsing_errors.json`,
   `excluded_problematic_articles.csv`; some runs also have `slurm/` (job logs).
-- `detect/detect-efficient-summary-expert/` holds only an empty `ciena_config.yaml`: not a run; step 2 reports it.
-
-> TODO: describe `summary.csv` (fields for page ID, prediction and raw output), `parsing_errors.json` and
-> `excluded_problematic_articles.csv`.
+- `summary.csv`: one row per page (2397 in detection runs, 1176 in classification runs). Page ID = stem of
+  `article_filename` (`./data/datasets/full_ds/<task>/json/<file_name>.json`). The answer is
+  `article_extracted_data`, a Python dict literal: detection `{'drought': True}`; classification
+  `{'agriculture': ..., 'livestock': ..., 'hydrological_resources': ..., 'energy': ...}` (keys in config
+  `label_info`, `ciena_detection_key`). When CIENA_LLM could not parse the model's answer, the values are `None`.
+- `parsing_errors.json`: `{total, extraction: {total, parsing_errors}, response_parsing: {total, parsing_errors}}`,
+  `parsing_errors` maps the article path to `{exception: <message with the model's answer>}`. Every page listed
+  there is in `summary.csv` with `None` values.
+- `excluded_problematic_articles.csv`: `filename,reason`; empty in all current runs.
 
 ## Current status
 
@@ -206,5 +227,6 @@ python scripts/01_build_task_datasets.py       # add --overwrite to replace exis
 python scripts/00_check_task_datasets.py
 python scripts/02_inspect_ciena_results.py
 python scripts/03_page_quality.py
+python scripts/04_build_predictions.py
 python -m pytest benchmark_analysis
 ```

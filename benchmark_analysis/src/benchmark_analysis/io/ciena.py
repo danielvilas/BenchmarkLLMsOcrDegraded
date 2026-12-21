@@ -87,3 +87,50 @@ def check_run_folders(
                 "status": RUN_OK if name in expected and path else RUN_MISSING if path is None else RUN_UNEXPECTED,
             })
     return pd.DataFrame(rows, columns=["task", "folder", "model", "summary_strategy", "files", "status"])
+
+
+# Files of a CIENA_LLM run folder
+SUMMARY_FILE = "summary.csv"
+PARSING_ERRORS_FILE = "parsing_errors.json"
+EXCLUDED_FILE = "excluded_problematic_articles.csv"
+
+
+def read_run(run_dir: Path, id_col: str = "file_name") -> pd.DataFrame:
+    """CIENA_LLM output of one run, one row per page it reports on.
+
+    Columns: id_col (stem of article_filename in summary.csv, or of the file name in the other files),
+    raw_output (article_extracted_data as written, NaN for pages not in summary.csv),
+    ciena_error (the exception CIENA_LLM recorded in parsing_errors.json, NaN if none) and
+    excluded_reason (from excluded_problematic_articles.csv, NaN if the page was not excluded).
+    Raises ValueError if summary.csv has a page twice.
+    """
+    run_dir = Path(run_dir)
+    summary = pd.read_csv(run_dir / SUMMARY_FILE, dtype=str, keep_default_na=False)
+    out = pd.DataFrame({id_col: summary["article_filename"].map(_stem),
+                        "raw_output": summary["article_extracted_data"]})
+    dup = out[id_col][out[id_col].duplicated()]
+    if len(dup):
+        raise ValueError(f"{run_dir}: {len(dup)} pages repeated in {SUMMARY_FILE}, e.g. {dup.head(3).tolist()}")
+
+    errors = {}
+    errors_path = run_dir / PARSING_ERRORS_FILE
+    if errors_path.is_file():
+        data = json.loads(errors_path.read_text(encoding="utf-8"))
+        for section in ("extraction", "response_parsing"):
+            for path, err in (data.get(section) or {}).get("parsing_errors", {}).items():
+                message = err.get("exception", err) if isinstance(err, dict) else err
+                errors[_stem(path)] = f"{section}: {message}"
+    excluded = {}
+    excluded_path = run_dir / EXCLUDED_FILE
+    if excluded_path.is_file():
+        ex = pd.read_csv(excluded_path, dtype=str, keep_default_na=False)
+        excluded = {_stem(f): r for f, r in zip(ex["filename"], ex["reason"])}
+
+    others = sorted((set(errors) | set(excluded)) - set(out[id_col]))
+    out = pd.concat([out, pd.DataFrame({id_col: others, "raw_output": pd.NA})], ignore_index=True)
+    return out.assign(ciena_error=out[id_col].map(errors), excluded_reason=out[id_col].map(excluded))
+
+
+def _stem(path: str) -> str:
+    """Page ID of a CIENA_LLM file path (./data/.../json/<id>.json -> <id>)."""
+    return Path(str(path)).stem
