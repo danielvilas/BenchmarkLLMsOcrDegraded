@@ -92,6 +92,24 @@ A schema.org `NewsArticle`:
   `hoy_1945_04_10_page_0004_CAC`, `hoy_1945_11_22_page_0002_BAD` and `hoy_1946_10_16_page_0002_BAD`.
 - `datePublished` matches the date in `file_name`, except in monthly PDFs, where it is set to the 15th of the month.
 
+### Page PDF
+
+Every PDF has one page. Its scan is a single image covering the whole page (one page, a JPEG 2000 file, has two);
+the OCR text sits on top of it. Measured by `scripts/03_page_quality.py`, which writes the values per page to
+`data/ocr_quality/page_quality.csv` and a summary to `data/ocr_quality/report.md`:
+
+| Property | Values (pages) |
+|---|---|
+| Format | JPEG 1937, CCITT fax (black and white) 459, JPEG 2000 1 |
+| Colour mode and depth | RGB 24 bits per pixel 1196, gray 8 bits 742, bilevel 1 bit 459 |
+| Effective resolution | 150 dpi 2212, 300 dpi 184, 100 dpi 1 (pixels over the printed page size; the JPEG header always says 150) |
+| Size | median 1746 × 2536 pixels (from 1072 × 1516 to 4774 × 6381) |
+| Digitization year | 2006 2, 2007 1081, 2008 109, 2009 284, 2010 263, 2011 12, unknown 646 |
+
+The digitization year is the year of the PDF creation date, written by the scanning/OCR software (ABBYY FineReader,
+OmniPage, PDFlib, Proco). 645 PDFs were re-saved by `pypdf` (their `/Producer`), which dropped that date; one more
+has the invalid year 0000.
+
 ## Rows and pages
 
 **A row is a page and a location, not a page.** A page that reports drought in several places can have one row

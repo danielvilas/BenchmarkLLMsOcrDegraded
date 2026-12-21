@@ -19,7 +19,8 @@ dependencies = [
     # (see the root README). Poetry writes entries like:
     # "some-lib @ git+https://github.com/org/some-lib.git@v1.2.0",
     # "other-lib @ git+ssh://git@github.com/org/monorepo.git@main#subdirectory=packages/other-lib",
-    "unknown-words-ratio @ git+ssh://git@github.com/lcsc/unknown_words_ratio.git@v.0.1.0"
+    "unknown-words-ratio @ git+ssh://git@github.com/lcsc/unknown_words_ratio.git@v.0.1.0",
+    "pypdf (>=5)"
 ]
 
 [tool.poetry]

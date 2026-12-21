@@ -45,8 +45,8 @@ config/config.yaml  paths, column names, models, label catalogue
 benchmark_analysis/       Poetry project (pyproject.toml, poetry.toml, poetry.lock)
   src/benchmark_analysis/   the package, with ALL the logic
     config.py               load_config(), project_path() (finds the repo root via config/config.yaml)
-    io/                     datasets.py (source dataset), texts.py (OCR text of the JSON files), task_datasets.py (builds the task folders), consistency.py (checks them against raw), ciena.py (CIENA_LLM output)
-    ocr_quality.py          UWR (Unknown Words Ratio) of the page texts
+    io/                     datasets.py (source dataset), texts.py (OCR text of the JSON files), pdf_images.py (image layer of the PDFs), task_datasets.py (builds the task folders), consistency.py (checks them against raw), ciena.py (CIENA_LLM output)
+    ocr_quality.py          UWR (Unknown Words Ratio) of the page texts, page quality report
     metrics/                detection, classification, cascade
     viz/                    plots
   tests/                    pytest, mirrors the package structure
@@ -82,7 +82,7 @@ notebooks/      exploration only
 | 0 | `scripts/00_check_task_datasets.py`, run after step 1 (task `full_ds.csv` columns and rows, json/ and PDF/ files vs. raw, number of files = number of instances) | `raw/dataset/`, `data/datasets/{detect,classify}/` | `data/checks/task_dataset_problems.csv` (header only if all is OK); exit code 1 on problems |
 | 1 | `scripts/01_build_task_datasets.py` (`--overwrite` to replace existing folders) | `raw/dataset/` | `data/datasets/{detect,classify}/`, `data/checks/task_dataset_dropped_rows.csv` |
 | 2 | `scripts/02_inspect_ciena_results.py` (one run folder per model × summary strategy in every task) | `raw/ciena_results/` | `data/checks/ciena_run_folders.csv`; exit code 1 on missing or unexpected folders |
-| 3 | `scripts/03_calc_uwr.py` (Unknown Words Ratio of each page's OCR text, library `unknown_words_ratio`, config `uwr`) | `raw/dataset/json/` | `data/ocr_quality/uwr.csv`: `file_name, uwr, empty_text` (the library gives UWR 0.0 to empty texts) |
+| 3 | `scripts/03_page_quality.py`: UWR (Unknown Words Ratio, library `unknown_words_ratio`, config `uwr`) of each page's OCR text, and its PDF image layer (format, pixels, effective dpi, colour mode and depth, producer, digitization year = PDF creation year) | `raw/dataset/json/`, `raw/dataset/PDF/` | `data/ocr_quality/page_quality.csv` (one row per page), `data/ocr_quality/report.md` (papers compared, then per paper: UWR, image size and dpi, UWR by decade and image properties) |
 | 4 | parse results (TODO) | JSON + task datasets | `data/predictions/{task}.parquet` (one row per page × model) |
 | 5 | detection metrics (TODO) | predictions | `out/metrics/detection.csv` |
 | 6 | classification metrics (TODO) | predictions | `out/metrics/classification.csv`, `classification_per_label.csv` |
@@ -130,6 +130,12 @@ Full description for humans in `Dataset.md`; keep it in sync when the dataset fa
 (a whole month in one file), so there is no single day: 76 rows (*Hoy*, 1935, 1936 and 1939).
 
 `json/<file_name>.json`: schema.org `NewsArticle`; the OCR text is in `articleBody` (empty in 4 files).
+
+`PDF/<file_name>.pdf`: one page; the scan is one image covering the whole page (one page has two), drawn directly or
+inside a form XObject (PDFlib pages). JPEG (1937 pages, gray or RGB 8 bits per component), CCITT bilevel (459) or
+JPEG 2000 (1). Effective resolution 150 dpi (2212), 300 dpi (184) or 100 dpi (1); the JFIF header always says 150.
+The PDF creation date (2006–2011) is the only digitization date; 646 pages lack it (645 re-saved by `pypdf`, one with
+year 0000). Details per page in `data/ocr_quality/page_quality.csv` (step 3).
 
 The balanced detection split is the whole file; there is no sampling step.
 
@@ -199,6 +205,6 @@ poetry -C benchmark_analysis install           # installs into the active .venv
 python scripts/01_build_task_datasets.py       # add --overwrite to replace existing task folders
 python scripts/00_check_task_datasets.py
 python scripts/02_inspect_ciena_results.py
-python scripts/03_calc_uwr.py
+python scripts/03_page_quality.py
 python -m pytest benchmark_analysis
 ```
