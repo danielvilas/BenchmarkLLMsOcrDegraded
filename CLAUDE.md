@@ -45,7 +45,8 @@ config/config.yaml  paths, column names, models, label catalogue
 benchmark_analysis/       Poetry project (pyproject.toml, poetry.toml, poetry.lock)
   src/benchmark_analysis/   the package, with ALL the logic
     config.py               load_config(), project_path() (finds the repo root via config/config.yaml)
-    io/                     datasets.py (source dataset), task_datasets.py (builds the task folders), consistency.py (checks them against raw), ciena.py (CIENA_LLM output)
+    io/                     datasets.py (source dataset), texts.py (OCR text of the JSON files), task_datasets.py (builds the task folders), consistency.py (checks them against raw), ciena.py (CIENA_LLM output)
+    ocr_quality.py          UWR (Unknown Words Ratio) of the page texts
     metrics/                detection, classification, cascade
     viz/                    plots
   tests/                    pytest, mirrors the package structure
@@ -81,13 +82,14 @@ notebooks/      exploration only
 | 0 | `scripts/00_check_task_datasets.py`, run after step 1 (task `full_ds.csv` columns and rows, json/ and PDF/ files vs. raw, number of files = number of instances) | `raw/dataset/`, `data/datasets/{detect,classify}/` | `data/checks/task_dataset_problems.csv` (header only if all is OK); exit code 1 on problems |
 | 1 | `scripts/01_build_task_datasets.py` (`--overwrite` to replace existing folders) | `raw/dataset/` | `data/datasets/{detect,classify}/`, `data/checks/task_dataset_dropped_rows.csv` |
 | 2 | `scripts/02_inspect_ciena_results.py` (one run folder per model × summary strategy in every task) | `raw/ciena_results/` | `data/checks/ciena_run_folders.csv`; exit code 1 on missing or unexpected folders |
-| 3 | parse results (TODO) | JSON + task datasets | `data/predictions/{task}.parquet` (one row per page × model) |
-| 4 | detection metrics (TODO) | predictions | `out/metrics/detection.csv` |
-| 5 | classification metrics (TODO) | predictions | `out/metrics/classification.csv`, `classification_per_label.csv` |
-| 6 | cascade analysis (TODO) | predictions | `out/metrics/cascade.csv` |
-| 7 | report (TODO) | metrics | `out/figures/`, `out/tables/` |
+| 3 | `scripts/03_calc_uwr.py` (Unknown Words Ratio of each page's OCR text, library `unknown_words_ratio`, config `uwr`) | `raw/dataset/json/` | `data/ocr_quality/uwr.csv`: `file_name, uwr, empty_text` (the library gives UWR 0.0 to empty texts) |
+| 4 | parse results (TODO) | JSON + task datasets | `data/predictions/{task}.parquet` (one row per page × model) |
+| 5 | detection metrics (TODO) | predictions | `out/metrics/detection.csv` |
+| 6 | classification metrics (TODO) | predictions | `out/metrics/classification.csv`, `classification_per_label.csv` |
+| 7 | cascade analysis (TODO) | predictions | `out/metrics/cascade.csv` |
+| 8 | report (TODO) | metrics | `out/figures/`, `out/tables/` |
 
-### Normalised prediction schema (step 3)
+### Normalised prediction schema (step 4)
 - Detection: `text_id, model, y_true (0/1), y_pred (0/1/NaN), raw_output, parse_ok`
 - Classification: `text_id, model, y_true (list[str]), y_pred (list[str]), raw_output, parse_ok`
 
@@ -197,5 +199,6 @@ poetry -C benchmark_analysis install           # installs into the active .venv
 python scripts/01_build_task_datasets.py       # add --overwrite to replace existing task folders
 python scripts/00_check_task_datasets.py
 python scripts/02_inspect_ciena_results.py
+python scripts/03_calc_uwr.py
 python -m pytest benchmark_analysis
 ```

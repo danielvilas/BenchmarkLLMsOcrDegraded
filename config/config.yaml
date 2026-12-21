@@ -3,6 +3,7 @@ paths:
   ciena_results: raw/ciena_results
   task_datasets: data/datasets
   checks: data/checks   # internal check reports, not for the paper
+  ocr_quality: data/ocr_quality   # UWR per page (step 3)
   metrics: out/metrics
   figures: out/figures
   tables: out/tables
@@ -65,6 +66,12 @@ summary_strategies:
 # Closed label catalogue for the multi-label task (raw column names: agriculture, livestock, hydrology, energy).
 # Script 01 merges the rows of a page into one with the union of these labels.
 labels: [agrocultura, ganaderia, hidrologia, energia]
+
+# OCR quality: Unknown Words Ratio (library unknown_words_ratio), step 3
+uwr:
+  spacy_model: es_core_news_md
+  n_process: 5
+  batch_size: 100
 
 evaluation:
   bootstrap_iterations: 1000
