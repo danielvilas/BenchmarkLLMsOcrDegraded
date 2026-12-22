@@ -1,0 +1,7 @@
+Model,no-summary,summary,summary-expert
+qwen25.72b.cot,0.916,0.823,0.906
+qwen3.32b.cot,0.908,0.832,0.890
+deepseek-r1.8b,0.860,0.731,0.827
+qwen25.7b,0.742,0.718,0.858
+qwen3.8b,0.898,0.757,0.870
+qwen25.3b,0.109,0.411,0.675

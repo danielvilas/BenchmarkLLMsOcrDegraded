@@ -5,6 +5,7 @@ paths:
   checks: data/checks   # internal check reports, not for the paper
   ocr_quality: data/ocr_quality   # UWR per page (step 3)
   predictions: data/predictions   # one table per task: page x run, ground truth, prediction, UWR (step 4)
+  scores: data/metrics   # F1 scores per run (step 5), intermediate
   metrics: out/metrics
   figures: out/figures
   tables: out/tables
