@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from benchmark_analysis.tables import grid_html, score_grid
+from benchmark_analysis.tables import grid_html, interval_grid, score_grid
 
 MODELS = {"m2": {"label": "Model 2"}, "m1": {"label": "Model <1>"}}
 STRATEGIES = {"a": {"label": "A"}, "b": {"label": "B"}}
@@ -30,6 +30,14 @@ def test_grid_html():
     assert "<b>0.700</b>" in page and "<b>0.912</b>" in page  # best of each row (model)
     assert ">0.500<" in page and ">0.200<" in page
     assert page.index("Model 2") < page.index("Model &lt;1&gt;")
+
+
+def test_intervals():
+    scores = SCORES.assign(f1_low=SCORES["f1"] - 0.1, f1_high=SCORES["f1"] + 0.05)
+    intervals = interval_grid(scores, "f1", MODELS, STRATEGIES)
+    assert intervals.loc["Model <1>"].tolist() == ["[0.400, 0.550]", "[0.812, 0.962]"]
+    page = grid_html(score_grid(scores, "f1", MODELS, STRATEGIES), "t", intervals=intervals)
+    assert "<b>0.912</b>&nbsp;[0.812,&nbsp;0.962]" in page and ">0.200&nbsp;[0.100,&nbsp;0.250]<" in page
 
 
 def test_grid_html_bold_options():

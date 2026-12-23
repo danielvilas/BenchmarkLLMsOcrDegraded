@@ -29,12 +29,14 @@ MODEL_SHADES = [
 LEGEND_SHADES = ["#b4b4b4", "#808080", "#484848"]  # the same three steps in grey, for the legend
 
 
-def label_f1_figure(per_label: pd.DataFrame, labels: list[str], models: dict, strategies: dict) -> Figure:
+def label_f1_figure(per_label: pd.DataFrame, labels: list[str], models: dict, strategies: dict,
+                    intervals: bool = False) -> Figure:
     """Two-column grid with a panel per label; one horizontal bar per run, named <model>-<strategy>.
 
     All panels share the 0-1 axis and the order of the bars (config order, grouped by model), so the names are
     written once per row of panels. per_label: output of metrics.scores.classification_scores (second table).
     models, strategies: config `models` and `summary_strategies`; their `label` gives the names.
+    intervals: draw the confidence intervals (columns f1_low, f1_high) as error bars, with the values after them.
     Raises ValueError if a run is missing or repeated for a label.
     """
     if len(models) > len(MODEL_SHADES) or len(strategies) > len(LEGEND_SHADES):
@@ -57,14 +59,22 @@ def label_f1_figure(per_label: pd.DataFrame, labels: list[str], models: dict, st
             scores = per_label[per_label["label"] == label].set_index(["model", "summary_strategy"])
             if scores.index.has_duplicates or set(scores.index) != set(runs):
                 raise ValueError(f"{label}: there must be one score per model x summary strategy")
-            f1 = scores["f1"].reindex(pd.MultiIndex.from_tuples(runs)).tolist()
+            scores = scores.reindex(pd.MultiIndex.from_tuples(runs))
+            f1 = scores["f1"].tolist()
 
             row, col = divmod(i, N_COLS)
             x_mm, y_mm = LEFT + col * (panel_w + GAP_X), TOP + row * (panel_h + GAP_Y)
             ax = fig.add_axes((x_mm / WIDTH_MM, 1 - (y_mm + panel_h) / height, panel_w / WIDTH_MM, panel_h / height))
             ax.barh(y, f1, height=0.8, color=colors)
-            for pos, value in zip(y, f1):
-                ax.text(value + 0.02, pos, f"{value:.3f}", ha="left", va="center_baseline")
+            if intervals:
+                errors = [scores["f1"] - scores["f1_low"], scores["f1_high"] - scores["f1"]]
+                # White line under the dark one, so that it is visible on the dark bars too
+                for color, width in (("white", 2.2), (INK, 0.8)):
+                    ax.errorbar(f1, y, xerr=errors, fmt="none", ecolor=color, elinewidth=width, capthick=width,
+                                capsize=1.6)
+            ends = scores["f1_high"] if intervals else f1
+            for pos, value, end in zip(y, f1, ends):
+                ax.text(end + 0.02, pos, f"{value:.3f}", ha="left", va="center_baseline")
             ax.set(xlim=(0, 1), ylim=(y[-1] + 0.6, -0.6), xticks=[0, 0.5, 1])
             ax.set_xticklabels(["0", "0.5", "1"])
             ax.set_yticks(y, names if col == 0 else [""] * len(y))
@@ -81,11 +91,13 @@ def label_f1_figure(per_label: pd.DataFrame, labels: list[str], models: dict, st
     return fig
 
 
-def label_f1_caption(per_label: pd.DataFrame, labels: list[str]) -> str:
-    """Figure caption: what is plotted, the number of pages of each label and how invalid outputs count."""
+def label_f1_caption(per_label: pd.DataFrame, labels: list[str], level: float | None = None) -> str:
+    """Figure caption: what is plotted, the number of pages of each label and how invalid outputs count.
+    level: confidence level of the error bars, if the figure has them."""
     support = per_label.groupby("label")["support"].first()
     panels = "; ".join(f"({ascii_lowercase[i]}) {label} ({support[label]} pages)" for i, label in enumerate(labels))
+    bars = f" Error bars: {level:.0%} bootstrap confidence intervals." if level else ""
     return (f"F1 score of drought impact classification for each impact type: {panels}. Each bar is one model and "
             f"summary strategy, named model-strategy; the colour shows the model and the shade (light, medium, dark) the "
-            f"summary strategy. A page may have several "
+            f"summary strategy.{bars} A page may have several "
             f"impact types or none. Invalid model outputs are counted as errors.")

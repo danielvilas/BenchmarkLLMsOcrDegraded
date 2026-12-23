@@ -1,10 +1,11 @@
 """Step 8: figures of the effectiveness section of the paper, from the predictions of step 5 and scores of step 6.
 
-Both show every CIENA_LLM run (config order and display labels); invalid outputs count as errors, as in step 6.
+They show every CIENA_LLM run (config order and display labels); invalid outputs count as errors, as in step 6.
 - detection_confusion: one confusion matrix per run (models in rows, summary strategies in columns), each with a
   letter to cite it in the text;
 - classification_label_f1: F1 score of each classification label (impact type), one bar chart per label (2 x 2)
-  with one bar per run, named <model>-<summary strategy>.
+  with one bar per run, named <model>-<summary strategy>;
+- classification_label_f1_ci: the same figure with the bootstrap confidence intervals as error bars.
 Writes to out/figures/effectiveness/, for each figure, <name>.eps and .pdf (vector), .png (600 dpi, for Word) and
 <name>_caption.txt; and data/metrics/detection_confusion.csv: the matrix counts, with the letter of each run.
 """
@@ -51,6 +52,9 @@ def main() -> None:
     per_label = pd.read_csv(scores_dir / "classification_f1_per_label.csv")
     save(label_f1_figure(per_label, labels, models, strategies), label_f1_caption(per_label, labels),
          out_dir, "classification_label_f1")
+    save(label_f1_figure(per_label, labels, models, strategies, intervals=True),
+         label_f1_caption(per_label, labels, cfg["evaluation"]["confidence_level"]),
+         out_dir, "classification_label_f1_ci")
 
 
 if __name__ == "__main__":

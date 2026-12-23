@@ -26,10 +26,20 @@ def score_grid(scores: pd.DataFrame, value: str, models: dict, strategies: dict)
     return grid.rename_axis(index="Model", columns=None)
 
 
-def grid_html(grid: pd.DataFrame, caption: str, digits: int = 3, bold: str | None = "row") -> str:
+def interval_grid(scores: pd.DataFrame, value: str, models: dict, strategies: dict, digits: int = 3) -> pd.DataFrame:
+    """Same table as score_grid, with the confidence intervals as text: "[low, high]", with `digits` decimals.
+    scores must also have the columns <value>_low and <value>_high (metrics.bootstrap.add_intervals)."""
+    low, high = (score_grid(scores, f"{value}_{end}", models, strategies).map(f"{{:.{digits}f}}".format)
+                 for end in ("low", "high"))
+    return "[" + low + ", " + high + "]"
+
+
+def grid_html(grid: pd.DataFrame, caption: str, digits: int = 3, bold: str | None = "row",
+              intervals: pd.DataFrame | None = None) -> str:
     """Standalone HTML page with the grid as a table: caption, header row, row names in the first column,
     values with `digits` decimals. bold: "row" puts the highest value of each row in bold (the best summary
     strategy of each model), "column" the highest of each column, None nothing; ties (after rounding) are all bold.
+    intervals: output of interval_grid, written after each value (never in bold).
     Styles are inline so that the table keeps its borders when pasted into Word."""
     cell = "border:1px solid #000;padding:2px 8px;"
     if bold not in ("row", "column", None):
@@ -44,6 +54,8 @@ def grid_html(grid: pd.DataFrame, caption: str, digits: int = 3, bold: str | Non
             text = f"{v:.{digits}f}"
             if bold and round(v, digits) == round(best[name if bold == "row" else col], digits):
                 text = f"<b>{text}</b>"
+            if intervals is not None:  # non-breaking spaces: keep each cell in one line
+                text += "&nbsp;" + html.escape(intervals.loc[name, col]).replace(" ", "&nbsp;")
             cells.append(f'<td style="{cell}text-align:right">{text}</td>')
         rows.append(f"<tr>{''.join(cells)}</tr>")
     return (

@@ -39,7 +39,7 @@ data/           intermediate artefacts (reproducible from raw/ by the scripts)
                                config `task_columns`), json/ and PDF/ (copies of the raw files of those pages)
   checks/           reports of internal checks; task_dataset_dropped_rows.csv: rows script 01 left out
   ocr_quality/      page_quality.csv (UWR and image layer per page) and report.md, by script 04
-  metrics/          F1 scores per run (script 06): detection_f1.csv, classification_f1.csv, classification_f1_per_label.csv; detection_confusion.csv (script 08)
+  metrics/          F1 scores per run (script 06): detection_f1.csv, classification_f1.csv, classification_f1_per_label.csv, f1_differences.csv; detection_confusion.csv (script 08)
   predictions/      detection.parquet, classification.parquet (page x run columns), classification_onehot.parquet, invalid_outputs.csv and invalid_rates.csv, by script 05
 out/            final results, only artefacts that may go in the paper
   metrics/  figures/  tables/
@@ -53,7 +53,7 @@ benchmark_analysis/       Poetry project (pyproject.toml, poetry.toml, poetry.lo
     ocr_quality.py          UWR (Unknown Words Ratio) of the page texts, page quality report
     predictions.py          prediction tables: parse CIENA_LLM outputs, join ground truth and UWR
     tables.py               paper tables: models x summary strategies grid, HTML for Word
-    metrics/                scores.py (F1, precision, recall, detection confusion matrix per run); later: other metrics, cascade
+    metrics/                scores.py (F1, precision, recall, detection confusion matrix per run), bootstrap.py (confidence intervals, differences between runs); later: other metrics, cascade
     viz/                    style.py (Springer figure style, saving), confusion.py (detection confusion matrices figure), label_scores.py (F1 per label figure)
   tests/                    pytest, mirrors the package structure
 scripts/        (at repo root) one numbered script per pipeline step, thin orchestration only
@@ -90,10 +90,10 @@ notebooks/      exploration only
 | 3 | `scripts/03_inspect_ciena_results.py` (one run folder per model × summary strategy in every task) | `raw/ciena_results/` | `data/checks/ciena_run_folders.csv`; exit code 1 on missing or unexpected folders |
 | 4 | `scripts/04_page_quality.py`: UWR (Unknown Words Ratio, library `unknown_words_ratio`, config `uwr`) of each page's OCR text, and its PDF image layer (format, pixels, effective dpi, colour mode and depth, producer, digitization year = PDF creation year) | `raw/dataset/json/`, `raw/dataset/PDF/` | `data/ocr_quality/page_quality.csv` (one row per page), `data/ocr_quality/report.md` (papers compared, then per paper: UWR, image size and dpi, UWR by decade and image properties) |
 | 5 | `scripts/05_build_predictions.py` (one table per task; invalid outputs are null cells) | `data/datasets/`, `raw/ciena_results/`, `data/ocr_quality/page_quality.csv` | `data/predictions/{detection,classification}.parquet` (one row per page, one column per run), `classification_onehot.parquet`, `invalid_outputs.csv`, `invalid_rates.csv` |
-| 6 | `scripts/06_f1_scores.py` (F1 with precision and recall per run; invalid outputs scored as the wrong answer) | `data/predictions/detection.parquet`, `classification_onehot.parquet` | `data/metrics/detection_f1.csv`, `classification_f1.csv` (micro and macro), `classification_f1_per_label.csv` |
-| 7 | `scripts/07_f1_tables.py` (paper tables: models in rows, summary strategies in columns, config display labels, 3 decimals, best summary strategy of each model in bold) | `data/metrics/detection_f1.csv`, `classification_f1.csv` | `out/tables/{detection_f1,classification_macro_f1,classification_micro_f1}.{html,csv}`; the HTML is opened in a browser and pasted into Word |
-| 8 | `scripts/08_effectiveness_figures.py` (figures of the paper's effectiveness section. `detection_confusion`: one confusion matrix per run, models in rows, summary strategies in columns, each with a letter; cells: pages and % of the actual class; invalid outputs as errors. `classification_label_f1`: 2 x 2 bar charts, one per classification label, one bar per run named `<model>-<summary strategy>`) | `data/predictions/detection.parquet`, `data/metrics/classification_f1_per_label.csv` | `out/figures/effectiveness/{detection_confusion,classification_label_f1}.{eps,pdf,png}` and `_caption.txt`; `data/metrics/detection_confusion.csv` (counts and letter per run) |
-| 9 | other metrics (TODO): accuracy, MCC, Hamming loss, exact match, Jaccard, confidence intervals | predictions | `out/metrics/` |
+| 6 | `scripts/06_f1_scores.py` (F1 with precision and recall per run, with bootstrap confidence intervals; differences between runs; invalid outputs scored as the wrong answer) | `data/predictions/detection.parquet`, `classification_onehot.parquet` | `data/metrics/detection_f1.csv`, `classification_f1.csv` (micro and macro), `classification_f1_per_label.csv`, `f1_differences.csv` |
+| 7 | `scripts/07_f1_tables.py` (paper tables: models in rows, summary strategies in columns, config display labels; cells: score with its confidence interval, 3 decimals; best summary strategy of each model in bold) | `data/metrics/detection_f1.csv`, `classification_f1.csv` | `out/tables/{detection_f1,classification_macro_f1,classification_micro_f1}.{html,csv}`; the HTML is opened in a browser and pasted into Word |
+| 8 | `scripts/08_effectiveness_figures.py` (figures of the paper's effectiveness section. `detection_confusion`: one confusion matrix per run, models in rows, summary strategies in columns, each with a letter; cells: pages and % of the actual class; invalid outputs as errors. `classification_label_f1`: 2 x 2 bar charts, one per classification label, one bar per run named `<model>-<summary strategy>`; `classification_label_f1_ci`: the same with the confidence intervals as error bars) | `data/predictions/detection.parquet`, `data/metrics/classification_f1_per_label.csv` | `out/figures/effectiveness/{detection_confusion,classification_label_f1,classification_label_f1_ci}.{eps,pdf,png}` and `_caption.txt`; `data/metrics/detection_confusion.csv` (counts and letter per run) |
+| 9 | other metrics (TODO): accuracy, MCC, Hamming loss, exact match, Jaccard, McNemar | predictions | `out/metrics/` |
 | 10 | cascade analysis (TODO) | predictions | `out/metrics/cascade.csv` |
 | 11 | report (TODO) | metrics | `out/figures/`, `out/tables/` |
 
@@ -103,7 +103,14 @@ notebooks/      exploration only
   counted correct on pages with no labels).
 - Detection: precision, recall, F1 of the positive class. Classification: micro and macro (unweighted mean over the
   4 labels) precision, recall, F1, and per label with `support` (true pages) and `predicted` pages.
-- Every row has `model, summary_strategy` (config keys), `model_label, strategy_label` (config display labels) and
+- **Paired cluster bootstrap** (`metrics/bootstrap.py`, config `evaluation`: resamples, seed, confidence level): whole
+  issues (`file_name` up to `_page_`; a monthly PDF is one issue) are resampled with replacement, because pages of
+  the same issue are not independent; every run uses the same resamples. Each score has a percentile interval,
+  `<score>_low` and `<score>_high`.
+- `f1_differences.csv`: every pair of runs (153) for `score` = `detection_f1`, `classification_micro_f1`,
+  `classification_macro_f1`: difference a - b, its interval, two-sided bootstrap `p_value`, `p_holm` (Holm, over the
+  pairs of that score) and `significant`. Judge differences with this file, not by whether two intervals overlap.
+- Every row of the score files has `model, summary_strategy` (config keys), `model_label, strategy_label` (config display labels) and
   `run` (column name in the prediction tables).
 
 ### Prediction tables (step 5)
@@ -137,7 +144,7 @@ Classification was run on all ground-truth event pages, whatever the model answe
 performance: an event page the model failed to detect counts as a failed classification.
 Compare oracle vs. end-to-end metrics per model.
 
-**Uncertainty**: bootstrap confidence intervals (1000 resamples) for headline metrics;
+**Uncertainty**: paired cluster bootstrap by issue (10,000 resamples, step 6) for F1, precision and recall;
 McNemar's test for pairwise model comparison on detection.
 
 ## Source dataset format (`raw/dataset/`)

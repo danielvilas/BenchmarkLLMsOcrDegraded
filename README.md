@@ -106,9 +106,9 @@ python scripts/08_effectiveness_figures.py
 | `03` | Checks that every task has one run folder per model and summary strategy | `raw/ciena_results/` | `data/checks/ciena_run_folders.csv` |
 | `04` | Measures the OCR quality (Unknown Words Ratio) and the scan properties of each page | `raw/dataset/` | `data/ocr_quality/page_quality.csv`, `report.md` |
 | `05` | Builds one prediction table per task, with the ground truth and every run | `raw/ciena_results/`, output of `01` and `04` | `data/predictions/*.parquet`, `invalid_outputs.csv`, `invalid_rates.csv` |
-| `06` | Computes F1, precision and recall per run | output of `05` | `data/metrics/*.csv` |
-| `07` | Builds the F1 tables for the paper | output of `06` | `out/tables/*.html`, `*.csv` |
-| `08` | Draws the figures of the effectiveness section: detection confusion matrices and F1 score of each classification label | output of `05` and `06` | `out/figures/effectiveness/` (`.eps`, `.pdf`, `.png` and caption of each figure), `data/metrics/detection_confusion.csv` |
+| `06` | Computes F1, precision and recall per run, with bootstrap confidence intervals, and compares every pair of runs | output of `05` | `data/metrics/*.csv` |
+| `07` | Builds the F1 tables for the paper, with confidence intervals | output of `06` | `out/tables/*.html`, `*.csv` |
+| `08` | Draws the figures of the effectiveness section: detection confusion matrices and F1 score of each classification label (with and without error bars) | output of `05` and `06` | `out/figures/effectiveness/` (`.eps`, `.pdf`, `.png` and caption of each figure), `data/metrics/detection_confusion.csv` |
 
 - `02` and `03` are checks: no later script reads their reports, but they exit with code 1 if they find a problem.
   Fix it before going on.
@@ -163,5 +163,7 @@ poetry config http-basic.<name> <user> <token>
 ```
 
 Commit `benchmark_analysis/pyproject.toml` and `benchmark_analysis/poetry.lock`.
+
+The literature behind the methods is in [`References.md`](References.md).
 
 See `CLAUDE.md` for the file formats, evaluation decisions and planned steps (other metrics, cascade analysis, report).
