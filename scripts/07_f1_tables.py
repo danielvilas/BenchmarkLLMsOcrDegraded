@@ -1,4 +1,4 @@
-"""Step 6: paper tables of the F1 scores of step 5, one per task (classification: macro and micro F1).
+"""Step 7: paper tables of the F1 scores of step 6, one per task (classification: macro and micro F1).
 
 Rows: models, columns: summary strategies (config order and display labels); 3 decimals, best summary
 strategy of each model (row) in bold in the HTML. Writes to out/tables/, for each table, <name>.html (open in a browser, copy and

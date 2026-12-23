@@ -5,7 +5,7 @@ classification) and only its columns (config: task_columns), plus a copy of the 
 of each page. Each page gets one row: the raw rows of a page (one per location) are merged, with the
 union of their labels (config: labels); the rows merged into another are saved, with all their raw
 columns, in data/checks/task_dataset_dropped_rows.csv. Existing task folders are replaced only with --overwrite.
-Check the result with scripts/00_check_task_datasets.py.
+Check the result with scripts/02_check_task_datasets.py.
 """
 import argparse
 import sys

@@ -1,6 +1,6 @@
-"""Step 4: one prediction table per task, for the metric steps.
+"""Step 5: one prediction table per task, for the metric steps.
 
-One row per page: file_name, uwr, empty_text (step 3), y_true (ground truth from the task datasets of step 1),
+One row per page: file_name, uwr, empty_text (step 4), y_true (ground truth from the task datasets of step 1),
 then one column per CIENA_LLM run, named <model>-<summary strategy>, with its prediction:
 - detection: y_true and predictions 0/1;
 - classification: y_true and predictions are lists of label names (English names of config label_info);

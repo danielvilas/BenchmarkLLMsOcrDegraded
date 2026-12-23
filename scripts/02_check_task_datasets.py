@@ -1,4 +1,4 @@
-"""Step 0: check that data/datasets/{detect,classify} can be rebuilt from raw/dataset.
+"""Step 2: check that data/datasets/{detect,classify} can be rebuilt from raw/dataset.
 
 For each task folder:
 - full_ds.csv has exactly the task's columns (config: task_columns), and its rows are the

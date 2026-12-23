@@ -3,9 +3,9 @@ paths:
   ciena_results: raw/ciena_results
   task_datasets: data/datasets
   checks: data/checks   # internal check reports, not for the paper
-  ocr_quality: data/ocr_quality   # UWR per page (step 3)
-  predictions: data/predictions   # one table per task: page x run, ground truth, prediction, UWR (step 4)
-  scores: data/metrics   # F1 scores per run (step 5), intermediate
+  ocr_quality: data/ocr_quality   # UWR per page (step 4)
+  predictions: data/predictions   # one table per task: page x run, ground truth, prediction, UWR (step 5)
+  scores: data/metrics   # F1 scores per run (step 6), intermediate
   metrics: out/metrics
   figures: out/figures
   tables: out/tables
@@ -19,19 +19,19 @@ dataset:
   labels_col: labels    # list, or delimited string (see labels_sep)
   labels_sep: ";"       # used only when labels are stored as a string
 
-# Task folders in data/datasets (built by step 1, checked by step 0) and in raw/ciena_results (checked by step 2)
+# Task folders in data/datasets (built by step 1, checked by step 2) and in raw/ciena_results (checked by step 3)
 task_folders:
   detection: detect
   classification: classify
 
-# Columns that each task's full_ds.csv must have (exactly these), built by step 1, checked by step 0
+# Columns that each task's full_ds.csv must have (exactly these), built by step 1, checked by step 2
 task_columns:
 # publication_date is derived by script 01 from file_name (raw news_date has transcription errors)
   detection: [file_name, publication_date, has_sequia]
   classification: [file_name, publication_date, agrocultura, ganaderia, hidrologia, energia]
 
 # CIENA_LLM runs: raw/ciena_results/<task folder>/<model>-<summary strategy>/
-# Every task must have one folder per model x summary strategy (checked by step 2).
+# Every task must have one folder per model x summary strategy (checked by step 3).
 # `label`: name to show in tables and figures; edit it freely (folder names and keys stay as they are).
 models:
   bestf1:
@@ -80,7 +80,7 @@ label_info:
 # Key of the detection answer in CIENA_LLM's output
 ciena_detection_key: drought
 
-# OCR quality: Unknown Words Ratio (library unknown_words_ratio), step 3
+# OCR quality: Unknown Words Ratio (library unknown_words_ratio), step 4
 uwr:
   spacy_model: es_core_news_md
   n_process: 5

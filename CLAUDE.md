@@ -38,9 +38,9 @@ data/           intermediate artefacts (reproducible from raw/ by the scripts)
   datasets/{detect,classify}/  task datasets built by script 01: full_ds.csv (task rows, only the columns in
                                config `task_columns`), json/ and PDF/ (copies of the raw files of those pages)
   checks/           reports of internal checks; task_dataset_dropped_rows.csv: rows script 01 left out
-  ocr_quality/      page_quality.csv (UWR and image layer per page) and report.md, by script 03
-  metrics/          F1 scores per run (script 05): detection_f1.csv, classification_f1.csv, classification_f1_per_label.csv
-  predictions/      detection.parquet, classification.parquet (page x run columns), classification_onehot.parquet, invalid_outputs.csv and invalid_rates.csv, by script 04
+  ocr_quality/      page_quality.csv (UWR and image layer per page) and report.md, by script 04
+  metrics/          F1 scores per run (script 06): detection_f1.csv, classification_f1.csv, classification_f1_per_label.csv
+  predictions/      detection.parquet, classification.parquet (page x run columns), classification_onehot.parquet, invalid_outputs.csv and invalid_rates.csv, by script 05
 out/            final results, only artefacts that may go in the paper
   metrics/  figures/  tables/
 config/config.yaml  paths, column names, models, label catalogue
@@ -84,18 +84,18 @@ notebooks/      exploration only
 
 | Step | Script | Input | Output |
 |---|---|---|---|
-| 0 | `scripts/00_check_task_datasets.py`, run after step 1 (task `full_ds.csv` columns and rows, json/ and PDF/ files vs. raw, number of files = number of instances) | `raw/dataset/`, `data/datasets/{detect,classify}/` | `data/checks/task_dataset_problems.csv` (header only if all is OK); exit code 1 on problems |
 | 1 | `scripts/01_build_task_datasets.py` (`--overwrite` to replace existing folders) | `raw/dataset/` | `data/datasets/{detect,classify}/`, `data/checks/task_dataset_dropped_rows.csv` |
-| 2 | `scripts/02_inspect_ciena_results.py` (one run folder per model × summary strategy in every task) | `raw/ciena_results/` | `data/checks/ciena_run_folders.csv`; exit code 1 on missing or unexpected folders |
-| 3 | `scripts/03_page_quality.py`: UWR (Unknown Words Ratio, library `unknown_words_ratio`, config `uwr`) of each page's OCR text, and its PDF image layer (format, pixels, effective dpi, colour mode and depth, producer, digitization year = PDF creation year) | `raw/dataset/json/`, `raw/dataset/PDF/` | `data/ocr_quality/page_quality.csv` (one row per page), `data/ocr_quality/report.md` (papers compared, then per paper: UWR, image size and dpi, UWR by decade and image properties) |
-| 4 | `scripts/04_build_predictions.py` (one table per task; invalid outputs are null cells) | `data/datasets/`, `raw/ciena_results/`, `data/ocr_quality/page_quality.csv` | `data/predictions/{detection,classification}.parquet` (one row per page, one column per run), `classification_onehot.parquet`, `invalid_outputs.csv`, `invalid_rates.csv` |
-| 5 | `scripts/05_f1_scores.py` (F1 with precision and recall per run; invalid outputs scored as the wrong answer) | `data/predictions/detection.parquet`, `classification_onehot.parquet` | `data/metrics/detection_f1.csv`, `classification_f1.csv` (micro and macro), `classification_f1_per_label.csv` |
-| 6 | `scripts/06_f1_tables.py` (paper tables: models in rows, summary strategies in columns, config display labels, 3 decimals, best summary strategy of each model in bold) | `data/metrics/detection_f1.csv`, `classification_f1.csv` | `out/tables/{detection_f1,classification_macro_f1,classification_micro_f1}.{html,csv}`; the HTML is opened in a browser and pasted into Word |
-| 7 | other metrics (TODO): accuracy, MCC, Hamming loss, exact match, Jaccard, confidence intervals | predictions | `out/metrics/` |
-| 8 | cascade analysis (TODO) | predictions | `out/metrics/cascade.csv` |
-| 9 | report (TODO) | metrics | `out/figures/`, `out/tables/` |
+| 2 | `scripts/02_check_task_datasets.py` (task `full_ds.csv` columns and rows, json/ and PDF/ files vs. raw, number of files = number of instances) | `raw/dataset/`, `data/datasets/{detect,classify}/` | `data/checks/task_dataset_problems.csv` (header only if all is OK); exit code 1 on problems |
+| 3 | `scripts/03_inspect_ciena_results.py` (one run folder per model × summary strategy in every task) | `raw/ciena_results/` | `data/checks/ciena_run_folders.csv`; exit code 1 on missing or unexpected folders |
+| 4 | `scripts/04_page_quality.py`: UWR (Unknown Words Ratio, library `unknown_words_ratio`, config `uwr`) of each page's OCR text, and its PDF image layer (format, pixels, effective dpi, colour mode and depth, producer, digitization year = PDF creation year) | `raw/dataset/json/`, `raw/dataset/PDF/` | `data/ocr_quality/page_quality.csv` (one row per page), `data/ocr_quality/report.md` (papers compared, then per paper: UWR, image size and dpi, UWR by decade and image properties) |
+| 5 | `scripts/05_build_predictions.py` (one table per task; invalid outputs are null cells) | `data/datasets/`, `raw/ciena_results/`, `data/ocr_quality/page_quality.csv` | `data/predictions/{detection,classification}.parquet` (one row per page, one column per run), `classification_onehot.parquet`, `invalid_outputs.csv`, `invalid_rates.csv` |
+| 6 | `scripts/06_f1_scores.py` (F1 with precision and recall per run; invalid outputs scored as the wrong answer) | `data/predictions/detection.parquet`, `classification_onehot.parquet` | `data/metrics/detection_f1.csv`, `classification_f1.csv` (micro and macro), `classification_f1_per_label.csv` |
+| 7 | `scripts/07_f1_tables.py` (paper tables: models in rows, summary strategies in columns, config display labels, 3 decimals, best summary strategy of each model in bold) | `data/metrics/detection_f1.csv`, `classification_f1.csv` | `out/tables/{detection_f1,classification_macro_f1,classification_micro_f1}.{html,csv}`; the HTML is opened in a browser and pasted into Word |
+| 8 | other metrics (TODO): accuracy, MCC, Hamming loss, exact match, Jaccard, confidence intervals | predictions | `out/metrics/` |
+| 9 | cascade analysis (TODO) | predictions | `out/metrics/cascade.csv` |
+| 10 | report (TODO) | metrics | `out/figures/`, `out/tables/` |
 
-### F1 scores (step 5)
+### F1 scores (step 6)
 - Invalid outputs count as errors: detection scores them as the opposite of the truth (FN on event pages, FP
   otherwise); classification scores every label as the opposite of the truth (an empty prediction would be wrongly
   counted correct on pages with no labels).
@@ -104,8 +104,8 @@ notebooks/      exploration only
 - Every row has `model, summary_strategy` (config keys), `model_label, strategy_label` (config display labels) and
   `run` (column name in the prediction tables).
 
-### Prediction tables (step 4)
-One row per page (key `file_name`), in the task dataset's order: `file_name`, `uwr`, `empty_text` (step 3), `y_true`,
+### Prediction tables (step 5)
+One row per page (key `file_name`), in the task dataset's order: `file_name`, `uwr`, `empty_text` (step 4), `y_true`,
 then **one column per CIENA_LLM run**, named `<model>-<summary strategy>` (config keys, as the run folder; use the
 config `label` fields for display), in config order (models, then summary strategies).
 - Detection: `y_true` int 0/1; run columns Int64 0/1.
@@ -163,7 +163,7 @@ Full description for humans in `Dataset.md`; keep it in sync when the dataset fa
 inside a form XObject (PDFlib pages). JPEG (1937 pages, gray or RGB 8 bits per component), CCITT bilevel (459) or
 JPEG 2000 (1). Effective resolution 150 dpi (2212), 300 dpi (184) or 100 dpi (1); the JFIF header always says 150.
 The PDF creation date (2006–2011) is the only digitization date; 646 pages lack it (645 re-saved by `pypdf`, one with
-year 0000). Details per page in `data/ocr_quality/page_quality.csv` (step 3).
+year 0000). Details per page in `data/ocr_quality/page_quality.csv` (step 4).
 
 The balanced detection split is the whole file; there is no sampling step.
 
@@ -227,7 +227,7 @@ Decisions:
 - `config/config.yaml` still has placeholder `text_col`, `labels_col` and `labels_sep`. They and the old loader in
   `io/datasets.py` (`normalise_dataset`, `build_task_datasets`, `sanity_report`) are unused and outdated: the labels are
   four 0/1 columns, the text is in the JSON files, and duplicate IDs must be allowed.
-- `io/ciena.py`: `inventory`, `schema_examples` and `json_schema` are from the first version of step 2 and unused.
+- `io/ciena.py`: `inventory`, `schema_examples` and `json_schema` are from the first version of step 3 and unused.
 
 ## Commands
 
@@ -236,11 +236,11 @@ Decisions:
 source .venv/bin/activate                      # required first; created by the user with: python3.12 -m venv .venv
 poetry -C benchmark_analysis install           # installs into the active .venv
 python scripts/01_build_task_datasets.py       # add --overwrite to replace existing task folders
-python scripts/00_check_task_datasets.py
-python scripts/02_inspect_ciena_results.py
-python scripts/03_page_quality.py
-python scripts/04_build_predictions.py
-python scripts/05_f1_scores.py
-python scripts/06_f1_tables.py
+python scripts/02_check_task_datasets.py
+python scripts/03_inspect_ciena_results.py
+python scripts/04_page_quality.py
+python scripts/05_build_predictions.py
+python scripts/06_f1_scores.py
+python scripts/07_f1_tables.py
 python -m pytest benchmark_analysis
 ```

@@ -1,4 +1,4 @@
-"""Step 2: check that raw/ciena_results has one run folder per model x summary strategy for every task.
+"""Step 3: check that raw/ciena_results has one run folder per model x summary strategy for every task.
 
 Expected layout: raw/ciena_results/<task folder>/<model>-<summary strategy>/ (config: task_folders,
 models, summary_strategies). Reports missing and unexpected folders, and the number of runs per task.

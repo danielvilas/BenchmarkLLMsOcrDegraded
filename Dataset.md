@@ -95,7 +95,7 @@ A schema.org `NewsArticle`:
 ### Page PDF
 
 Every PDF has one page. Its scan is a single image covering the whole page (one page, a JPEG 2000 file, has two);
-the OCR text sits on top of it. Measured by `scripts/03_page_quality.py`, which writes the values per page to
+the OCR text sits on top of it. Measured by `scripts/04_page_quality.py`, which writes the values per page to
 `data/ocr_quality/page_quality.csv` and a summary to `data/ocr_quality/report.md`:
 
 | Property | Values (pages) |
@@ -201,4 +201,4 @@ The analysis builds one dataset per task from this file (`scripts/01_build_task_
 - `publication_date` comes from `file_name`, not from `news_date`.
 - The JSON and PDF files of each page are copied unchanged.
 
-`scripts/00_check_task_datasets.py` checks that the task datasets match this file.
+`scripts/02_check_task_datasets.py` checks that the task datasets match this file.

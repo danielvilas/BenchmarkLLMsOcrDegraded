@@ -1,4 +1,4 @@
-"""Step 5: F1 scores (with precision and recall) of every CIENA_LLM run, from the prediction tables of step 4.
+"""Step 6: F1 scores (with precision and recall) of every CIENA_LLM run, from the prediction tables of step 5.
 
 Invalid outputs count as errors (scored as the wrong answer, see benchmark_analysis.metrics.scores).
 - detection: F1 of the positive class (page reports the event);

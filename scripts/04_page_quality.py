@@ -1,4 +1,4 @@
-"""Step 3: quality of every page in raw/dataset: OCR text (UWR) and image layer of the PDF.
+"""Step 4: quality of every page in raw/dataset: OCR text (UWR) and image layer of the PDF.
 
 One row per JSON file (file_name = file name without extension, which also names the PDF):
 - uwr, empty_text: Unknown Words Ratio of the articleBody, from unknown_words_ratio.UWR (spaCy settings

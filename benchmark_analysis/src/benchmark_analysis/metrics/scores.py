@@ -1,4 +1,4 @@
-"""F1 scores (with precision and recall) per CIENA_LLM run, from the prediction tables of step 4.
+"""F1 scores (with precision and recall) per CIENA_LLM run, from the prediction tables of step 5.
 
 Invalid outputs (null cells) count as errors: they are scored as the wrong answer. In detection the
 prediction is the opposite of the truth (a false negative on an event page, a false positive otherwise);

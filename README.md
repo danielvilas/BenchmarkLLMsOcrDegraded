@@ -11,15 +11,20 @@ Evaluation of CIENA_LLM results on two tasks: event detection (binary) and multi
 │   ├── pyproject.toml
 │   ├── poetry.toml             Poetry settings
 │   ├── poetry.lock
-│   ├── src/benchmark_analysis/ package code (config, io, metrics, viz)
+│   ├── src/benchmark_analysis/ package code (config, io, OCR quality, predictions, metrics, tables)
 │   └── tests/
 ├── scripts/                    one script per pipeline step
 ├── config/config.yaml          paths, column names, models, labels
 ├── raw/                        read-only inputs
 │   ├── dataset/                  full dataset
 │   └── ciena_results/            CIENA_LLM output: <task>/<model>-<summary strategy>/
-├── data/                       intermediate artefacts (reproducible)
-├── out/                        final results (metrics/, figures/, tables/)
+├── data/                       intermediate artefacts (reproducible from raw/, not in git)
+│   ├── datasets/                 task datasets: detect/, classify/
+│   ├── checks/                   reports of the checks
+│   ├── ocr_quality/              OCR and scan quality per page
+│   ├── predictions/              prediction tables, invalid outputs
+│   └── metrics/                  F1 scores per run
+├── out/                        final results for the paper (metrics/, figures/, tables/)
 └── notebooks/                  exploration
 ```
 
@@ -27,7 +32,7 @@ Evaluation of CIENA_LLM results on two tasks: event detection (binary) and multi
 
 - Python 3.12
 - [Poetry](https://python-poetry.org/docs/#installation) 2.x (`pipx install poetry`)
-- Git (for dependencies installed from git repositories)
+- Git, and an SSH key with access to `github.com/lcsc/unknown_words_ratio` (installed over SSH)
 
 ## Installation
 
@@ -64,31 +69,56 @@ poetry -C benchmark_analysis install
 python -m spacy download es_core_news_md
 ```
 
-This installs the package in editable mode.
+The first command installs the package in editable mode; the second downloads the spaCy model used by step 4
+(config `uwr.spacy_model`).
+
+## Data
+
+The source dataset (`raw/dataset/full_ds.csv`, JSON and PDF files) is described in [`Dataset.md`](Dataset.md).
+The inputs are not in git. Before running the pipeline:
+
+1. Put the full dataset in `raw/dataset/`: `full_ds.csv`, `json/` and `PDF/`.
+2. Copy the CIENA_LLM output folders, unchanged, into `raw/ciena_results/<task>/`, where `<task>` is `detect` or
+   `classify`.
+3. Check that the column names, models and labels in `config/config.yaml` match those files.
+
+`raw/` is read-only: no script modifies it.
 
 ## Running the pipeline
 
-Scripts live in `scripts/` and are run from the root, with the virtual environment active:
+Scripts live in `scripts/` and are run from the root, with the virtual environment active, in numeric order:
 
 ```bash
-python scripts/01_build_task_datasets.py    # raw/dataset -> data/datasets/{detect,classify}/ (--overwrite to replace)
-python scripts/00_check_task_datasets.py    # checks data/datasets/{detect,classify} against raw/dataset
-python scripts/02_inspect_ciena_results.py  # one run folder per model x summary strategy in raw/ciena_results
+python scripts/01_build_task_datasets.py    # add --overwrite to replace existing task folders
+python scripts/02_check_task_datasets.py
+python scripts/03_inspect_ciena_results.py
+python scripts/04_page_quality.py
+python scripts/05_build_predictions.py
+python scripts/06_f1_scores.py
+python scripts/07_f1_tables.py
 ```
+
+| Script | What it does | Needs | Writes |
+|---|---|---|---|
+| `01` | Builds the detection and classification datasets, one row per page | `raw/dataset/` | `data/datasets/{detect,classify}/`, `data/checks/task_dataset_dropped_rows.csv` |
+| `02` | Checks the task datasets against the raw dataset | `raw/dataset/`, output of `01` | `data/checks/task_dataset_problems.csv` |
+| `03` | Checks that every task has one run folder per model and summary strategy | `raw/ciena_results/` | `data/checks/ciena_run_folders.csv` |
+| `04` | Measures the OCR quality (Unknown Words Ratio) and the scan properties of each page | `raw/dataset/` | `data/ocr_quality/page_quality.csv`, `report.md` |
+| `05` | Builds one prediction table per task, with the ground truth and every run | `raw/ciena_results/`, output of `01` and `04` | `data/predictions/*.parquet`, `invalid_outputs.csv`, `invalid_rates.csv` |
+| `06` | Computes F1, precision and recall per run | output of `05` | `data/metrics/*.csv` |
+| `07` | Builds the F1 tables for the paper | output of `06` | `out/tables/*.html`, `*.csv` |
+
+- `02` and `03` are checks: no later script reads their reports, but they exit with code 1 if they find a problem.
+  Fix it before going on.
+- `01` also exits with code 1, without changing anything, if the task folders exist and `--overwrite` is not given.
+- `03` and `04` read only `raw/`, so they can run at any point before `05`.
+- After changing an input or the config, rerun the affected script and the ones that use its output.
+- To put a table in Word, open its HTML file from `out/tables/` in a browser, then copy and paste it.
 
 The package finds `config/config.yaml` by searching upwards from the working directory.
 To run from elsewhere, set `BENCHMARK_ROOT=/path/to/repo`.
 
 For notebooks, select `.venv` as the kernel in VS Code / Jupyter.
-
-## Data
-
-The source dataset (`raw/dataset/full_ds.csv`, JSON and PDF files) is described in [`Dataset.md`](Dataset.md).
-
-
-1. Put the full dataset in `raw/dataset/`.
-2. Copy the CIENA_LLM output folders, unchanged, into `raw/ciena_results/`.
-3. Set the dataset column names in `config/config.yaml`.
 
 ## Tests
 
@@ -132,4 +162,4 @@ poetry config http-basic.<name> <user> <token>
 
 Commit `benchmark_analysis/pyproject.toml` and `benchmark_analysis/poetry.lock`.
 
-See `CLAUDE.md` for the full pipeline and metrics.
+See `CLAUDE.md` for the file formats, evaluation decisions and planned steps (other metrics, cascade analysis, report).

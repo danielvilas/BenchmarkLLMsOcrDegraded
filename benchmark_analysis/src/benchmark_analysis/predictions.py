@@ -1,7 +1,7 @@
 """Prediction tables: one row per page, with page quality (UWR), ground truth and one column per CIENA_LLM run.
 
-Built by step 4 from the task datasets, the CIENA_LLM run folders (io.ciena.read_run) and the page quality
-table of step 3; read by the metric steps. An invalid output (see parse_output) leaves the page's cell of that
+Built by step 5 from the task datasets, the CIENA_LLM run folders (io.ciena.read_run) and the page quality
+table of step 4; read by the metric steps. An invalid output (see parse_output) leaves the page's cell of that
 run null, so that the metrics count it as an error; the reasons are kept in a separate table (invalid_outputs).
 """
 from __future__ import annotations
@@ -103,7 +103,7 @@ def prediction_table(truth: pd.DataFrame, runs: list[tuple[str, str, pd.DataFram
 
     invalid: one row per invalid output: id_col, model, summary_strategy, parse_error, raw_output.
 
-    runs: (model, summary strategy, io.ciena.read_run output). quality: step 3 page quality table; every page
+    runs: (model, summary strategy, io.ciena.read_run output). quality: step 4 page quality table; every page
     of truth must be in it (ValueError otherwise).
     """
     missing = set(truth[id_col]) - set(quality[id_col])
