@@ -1,4 +1,4 @@
-"""F1 scores (with precision and recall) per CIENA_LLM run, from the prediction tables of step 5.
+"""F1 scores (with precision and recall) and detection confusion matrices per CIENA_LLM run, from the prediction tables of step 5.
 
 Invalid outputs (null cells) count as errors: they are scored as the wrong answer. In detection the
 prediction is the opposite of the truth (a false negative on an event page, a false positive otherwise);
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import precision_recall_fscore_support
+from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 
 RUN_COLUMNS = ["model", "summary_strategy", "run"]
 
@@ -35,6 +35,22 @@ def detection_scores(table: pd.DataFrame, runs: list[tuple[str, str, str]], trut
         rows.append({"model": model, "summary_strategy": strategy, "run": run, "pages": len(table),
                      "positives": int(y_true.sum()), "invalid": int(table[run].isna().sum()),
                      "precision": p, "recall": r, "f1": f})
+    return pd.DataFrame(rows)
+
+
+def detection_confusion(table: pd.DataFrame, runs: list[tuple[str, str, str]], truth_col: str = "y_true"
+                        ) -> pd.DataFrame:
+    """One row per run: model, summary_strategy, run, tp, fn, fp, tn (pages), invalid.
+
+    Same input and same treatment of invalid outputs as detection_scores: they are included in fn (event pages)
+    and fp (other pages); `invalid` says how many they are.
+    """
+    y_true = table[truth_col].to_numpy(dtype=int)
+    rows = []
+    for model, strategy, run in runs:
+        (tn, fp), (fn, tp) = confusion_matrix(y_true, as_errors(y_true, table[run]), labels=[0, 1]).tolist()
+        rows.append({"model": model, "summary_strategy": strategy, "run": run,
+                     "tp": tp, "fn": fn, "fp": fp, "tn": tn, "invalid": int(table[run].isna().sum())})
     return pd.DataFrame(rows)
 
 

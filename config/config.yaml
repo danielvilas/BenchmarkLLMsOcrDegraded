@@ -5,9 +5,10 @@ paths:
   checks: data/checks   # internal check reports, not for the paper
   ocr_quality: data/ocr_quality   # UWR per page (step 4)
   predictions: data/predictions   # one table per task: page x run, ground truth, prediction, UWR (step 5)
-  scores: data/metrics   # F1 scores per run (step 6), intermediate
+  scores: data/metrics   # F1 scores (step 6) and confusion matrices (step 8) per run, intermediate
   metrics: out/metrics
   figures: out/figures
+  effectiveness_figures: out/figures/effectiveness   # figures of the paper's effectiveness section (step 8)
   tables: out/tables
 
 # Column names in raw/dataset (adjust to the real file)

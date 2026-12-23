@@ -11,7 +11,7 @@ Evaluation of CIENA_LLM results on two tasks: event detection (binary) and multi
 │   ├── pyproject.toml
 │   ├── poetry.toml             Poetry settings
 │   ├── poetry.lock
-│   ├── src/benchmark_analysis/ package code (config, io, OCR quality, predictions, metrics, tables)
+│   ├── src/benchmark_analysis/ package code (config, io, OCR quality, predictions, metrics, tables, viz)
 │   └── tests/
 ├── scripts/                    one script per pipeline step
 ├── config/config.yaml          paths, column names, models, labels
@@ -23,7 +23,7 @@ Evaluation of CIENA_LLM results on two tasks: event detection (binary) and multi
 │   ├── checks/                   reports of the checks
 │   ├── ocr_quality/              OCR and scan quality per page
 │   ├── predictions/              prediction tables, invalid outputs
-│   └── metrics/                  F1 scores per run
+│   └── metrics/                  F1 scores and confusion matrices per run
 ├── out/                        final results for the paper (metrics/, figures/, tables/)
 └── notebooks/                  exploration
 ```
@@ -96,6 +96,7 @@ python scripts/04_page_quality.py
 python scripts/05_build_predictions.py
 python scripts/06_f1_scores.py
 python scripts/07_f1_tables.py
+python scripts/08_effectiveness_figures.py
 ```
 
 | Script | What it does | Needs | Writes |
@@ -107,6 +108,7 @@ python scripts/07_f1_tables.py
 | `05` | Builds one prediction table per task, with the ground truth and every run | `raw/ciena_results/`, output of `01` and `04` | `data/predictions/*.parquet`, `invalid_outputs.csv`, `invalid_rates.csv` |
 | `06` | Computes F1, precision and recall per run | output of `05` | `data/metrics/*.csv` |
 | `07` | Builds the F1 tables for the paper | output of `06` | `out/tables/*.html`, `*.csv` |
+| `08` | Draws the figures of the effectiveness section: detection confusion matrices and F1 score of each classification label | output of `05` and `06` | `out/figures/effectiveness/` (`.eps`, `.pdf`, `.png` and caption of each figure), `data/metrics/detection_confusion.csv` |
 
 - `02` and `03` are checks: no later script reads their reports, but they exit with code 1 if they find a problem.
   Fix it before going on.

@@ -39,10 +39,11 @@ data/           intermediate artefacts (reproducible from raw/ by the scripts)
                                config `task_columns`), json/ and PDF/ (copies of the raw files of those pages)
   checks/           reports of internal checks; task_dataset_dropped_rows.csv: rows script 01 left out
   ocr_quality/      page_quality.csv (UWR and image layer per page) and report.md, by script 04
-  metrics/          F1 scores per run (script 06): detection_f1.csv, classification_f1.csv, classification_f1_per_label.csv
+  metrics/          F1 scores per run (script 06): detection_f1.csv, classification_f1.csv, classification_f1_per_label.csv; detection_confusion.csv (script 08)
   predictions/      detection.parquet, classification.parquet (page x run columns), classification_onehot.parquet, invalid_outputs.csv and invalid_rates.csv, by script 05
 out/            final results, only artefacts that may go in the paper
   metrics/  figures/  tables/
+  figures/ has one folder per section of the paper: effectiveness/ (script 08)
 config/config.yaml  paths, column names, models, label catalogue
 .venv/          virtual environment, created and managed by the user
 benchmark_analysis/       Poetry project (pyproject.toml, poetry.toml, poetry.lock)
@@ -52,8 +53,8 @@ benchmark_analysis/       Poetry project (pyproject.toml, poetry.toml, poetry.lo
     ocr_quality.py          UWR (Unknown Words Ratio) of the page texts, page quality report
     predictions.py          prediction tables: parse CIENA_LLM outputs, join ground truth and UWR
     tables.py               paper tables: models x summary strategies grid, HTML for Word
-    metrics/                scores.py (F1, precision, recall per run); later: other metrics, cascade
-    viz/                    plots
+    metrics/                scores.py (F1, precision, recall, detection confusion matrix per run); later: other metrics, cascade
+    viz/                    style.py (Springer figure style, saving), confusion.py (detection confusion matrices figure), label_scores.py (F1 per label figure)
   tests/                    pytest, mirrors the package structure
 scripts/        (at repo root) one numbered script per pipeline step, thin orchestration only
 notebooks/      exploration only
@@ -91,9 +92,10 @@ notebooks/      exploration only
 | 5 | `scripts/05_build_predictions.py` (one table per task; invalid outputs are null cells) | `data/datasets/`, `raw/ciena_results/`, `data/ocr_quality/page_quality.csv` | `data/predictions/{detection,classification}.parquet` (one row per page, one column per run), `classification_onehot.parquet`, `invalid_outputs.csv`, `invalid_rates.csv` |
 | 6 | `scripts/06_f1_scores.py` (F1 with precision and recall per run; invalid outputs scored as the wrong answer) | `data/predictions/detection.parquet`, `classification_onehot.parquet` | `data/metrics/detection_f1.csv`, `classification_f1.csv` (micro and macro), `classification_f1_per_label.csv` |
 | 7 | `scripts/07_f1_tables.py` (paper tables: models in rows, summary strategies in columns, config display labels, 3 decimals, best summary strategy of each model in bold) | `data/metrics/detection_f1.csv`, `classification_f1.csv` | `out/tables/{detection_f1,classification_macro_f1,classification_micro_f1}.{html,csv}`; the HTML is opened in a browser and pasted into Word |
-| 8 | other metrics (TODO): accuracy, MCC, Hamming loss, exact match, Jaccard, confidence intervals | predictions | `out/metrics/` |
-| 9 | cascade analysis (TODO) | predictions | `out/metrics/cascade.csv` |
-| 10 | report (TODO) | metrics | `out/figures/`, `out/tables/` |
+| 8 | `scripts/08_effectiveness_figures.py` (figures of the paper's effectiveness section. `detection_confusion`: one confusion matrix per run, models in rows, summary strategies in columns, each with a letter; cells: pages and % of the actual class; invalid outputs as errors. `classification_label_f1`: 2 x 2 bar charts, one per classification label, one bar per run named `<model>-<summary strategy>`) | `data/predictions/detection.parquet`, `data/metrics/classification_f1_per_label.csv` | `out/figures/effectiveness/{detection_confusion,classification_label_f1}.{eps,pdf,png}` and `_caption.txt`; `data/metrics/detection_confusion.csv` (counts and letter per run) |
+| 9 | other metrics (TODO): accuracy, MCC, Hamming loss, exact match, Jaccard, confidence intervals | predictions | `out/metrics/` |
+| 10 | cascade analysis (TODO) | predictions | `out/metrics/cascade.csv` |
+| 11 | report (TODO) | metrics | `out/figures/`, `out/tables/` |
 
 ### F1 scores (step 6)
 - Invalid outputs count as errors: detection scores them as the opposite of the truth (FN on event pages, FP
@@ -242,5 +244,6 @@ python scripts/04_page_quality.py
 python scripts/05_build_predictions.py
 python scripts/06_f1_scores.py
 python scripts/07_f1_tables.py
+python scripts/08_effectiveness_figures.py
 python -m pytest benchmark_analysis
 ```
