@@ -61,6 +61,7 @@ poetry -C benchmark_analysis env info --path
 
 ```bash
 poetry -C benchmark_analysis install
+python -m spacy download es_core_news_md
 ```
 
 This installs the package in editable mode.

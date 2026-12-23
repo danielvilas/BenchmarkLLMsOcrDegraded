@@ -21,7 +21,11 @@ def page_ids(json_dir: Path, id_col: str = "file_name") -> pd.DataFrame:
 def add_text(df: pd.DataFrame, json_dir: Path, id_col: str = "file_name", text_col: str = "text") -> pd.DataFrame:
     """Copy of df with text_col: the articleBody of json_dir/<id>.json ("" if the field is missing or null)."""
     def read(page_id: str) -> str:
-        data = json.loads((Path(json_dir) / f"{page_id}.json").read_text(encoding="utf-8"))
-        return data.get(TEXT_FIELD) or ""
+        try:
+            data = json.loads((Path(json_dir) / f"{page_id}.json").read_text(encoding="utf-8"))
+            return data.get(TEXT_FIELD) or ""
+        except Exception as e:
+            print(f"Error occurred while reading {page_id}: {e}")
+            raise e
 
     return df.assign(**{text_col: df[id_col].map(read)})

@@ -53,6 +53,13 @@ def image_layer_table(df: pd.DataFrame, pdf_dir: Path, id_col: str = "file_name"
 
 
 def image_layer(pdf_path: Path) -> dict:
+    try:
+        return _image_layer(pdf_path)
+    except Exception as e:
+        print(f"Error occurred while reading {pdf_path}: {e}")
+        raise e
+
+def _image_layer(pdf_path: Path) -> dict:
     """IMAGE_COLUMNS for the first page of one PDF (see image_layer_table)."""
     if not Path(pdf_path).is_file():
         raise FileNotFoundError(pdf_path)

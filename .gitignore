@@ -28,3 +28,5 @@ __pycache__/
 
 # OS
 .DS_Store
+raw/ciena_results.tar.gz
+raw/dataset.tar.gz
