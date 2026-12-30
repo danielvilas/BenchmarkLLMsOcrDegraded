@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from benchmark_analysis.tables import grid_html, interval_grid, score_grid
+from benchmark_analysis.tables import difference_grid, grid_html, interval_grid, score_grid
 
 MODELS = {"m2": {"label": "Model 2"}, "m1": {"label": "Model <1>"}}
 STRATEGIES = {"a": {"label": "A"}, "b": {"label": "B"}}
@@ -50,3 +50,17 @@ def test_grid_html_bold_options():
     assert "<b>" not in grid_html(grid, "t", bold=None)
     with pytest.raises(ValueError):
         grid_html(grid, "t", bold="cell")
+
+
+def test_difference_grid():
+    rows = [{"model": m, "summary_strategy": "b", "baseline_score": base, "difference": d,
+             "difference_low": d - 0.1, "difference_high": d + 0.1}
+            for m, base, d in (("m1", 0.5, 0.05), ("m2", 0.7, -0.2))]
+    grid = difference_grid(pd.DataFrame(rows), MODELS, STRATEGIES, "a")
+    assert grid.index.tolist() == ["Model 2", "Model <1>"] and grid.columns.tolist() == ["A", "B"]
+    assert grid["A"].tolist() == ["0.700", "0.500"]
+    assert grid["B"].tolist() == ["-0.200 [-0.300, -0.100]", "+0.050 [-0.050, +0.150]"]
+    page = grid_html(grid, "t", bold=None)
+    assert ">\N{MINUS SIGN}0.200&nbsp;[\N{MINUS SIGN}0.300,&nbsp;\N{MINUS SIGN}0.100]<" in page
+    with pytest.raises(ValueError):
+        difference_grid(pd.DataFrame(rows[:1]), MODELS, STRATEGIES, "a")

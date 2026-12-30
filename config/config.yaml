@@ -9,6 +9,8 @@ paths:
   metrics: out/metrics
   figures: out/figures
   effectiveness_figures: out/figures/effectiveness   # figures of the paper's effectiveness section (step 8)
+  strategy_figures: out/figures/summary_strategies   # figures of the paper's summary strategies section (step 9)
+  strategy_tables: out/tables/summary_strategies   # tables of the same section (step 9)
   effectiveness_tables: out/tables/effectiveness   # tables of the paper's effectiveness section (step 7)
   tables: out/tables
 
@@ -66,6 +68,9 @@ summary_strategies:
   summary-expert:
     label: summary-expert
     description: summarization step enabled, expert prompt (language en-expert)
+
+# Strategy that the others are compared with (step 9)
+baseline_strategy: no-summary
 
 # Closed label catalogue for the multi-label task (raw column names: agriculture, livestock, hydrology, energy).
 # Script 01 merges the rows of a page into one with the union of these labels.

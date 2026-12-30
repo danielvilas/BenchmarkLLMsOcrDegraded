@@ -34,12 +34,30 @@ def interval_grid(scores: pd.DataFrame, value: str, models: dict, strategies: di
     return "[" + low + ", " + high + "]"
 
 
+def difference_grid(differences: pd.DataFrame, models: dict, strategies: dict, baseline: str,
+                    digits: int = 3) -> pd.DataFrame:
+    """Models x summary strategies table, as text: the score of the baseline strategy, and for the others the
+    difference from it with its confidence interval, "+0.116 [+0.094, +0.137]".
+
+    differences: rows of one score of metrics.bootstrap.baseline_differences. Order and names as in score_grid.
+    Raises ValueError if a difference is missing or repeated.
+    """
+    others = {s: info for s, info in strategies.items() if s != baseline}
+    value, low, high = (score_grid(differences, col, models, others).map(f"{{:+.{digits}f}}".format)
+                        for col in ("difference", "difference_low", "difference_high"))
+    grid = value + " [" + low + ", " + high + "]"
+    base = differences.drop_duplicates("model").set_index("model")["baseline_score"]
+    grid[strategies[baseline]["label"]] = [f"{base[m]:.{digits}f}" for m in models]
+    return grid[[info["label"] for info in strategies.values()]]
+
+
 def grid_html(grid: pd.DataFrame, caption: str, digits: int = 3, bold: str | None = "row",
               intervals: pd.DataFrame | None = None) -> str:
     """Standalone HTML page with the grid as a table: caption, header row, row names in the first column,
     values with `digits` decimals. bold: "row" puts the highest value of each row in bold (the best summary
     strategy of each model), "column" the highest of each column, None nothing; ties (after rounding) are all bold.
     intervals: output of interval_grid, written after each value (never in bold).
+    A grid of text (difference_grid) is written as it is, with minus signs for hyphens; it needs bold=None.
     Styles are inline so that the table keeps its borders when pasted into Word."""
     cell = "border:1px solid #000;padding:2px 8px;"
     if bold not in ("row", "column", None):
@@ -51,7 +69,10 @@ def grid_html(grid: pd.DataFrame, caption: str, digits: int = 3, bold: str | Non
     for name, values in grid.iterrows():
         cells = [f'<td style="{cell}text-align:left">{html.escape(str(name))}</td>']
         for col, v in values.items():
-            text = f"{v:.{digits}f}"
+            if isinstance(v, str):
+                text = html.escape(v).replace("-", "\N{MINUS SIGN}").replace(" ", "&nbsp;")
+            else:
+                text = f"{v:.{digits}f}"
             if bold and round(v, digits) == round(best[name if bold == "row" else col], digits):
                 text = f"<b>{text}</b>"
             if intervals is not None:  # non-breaking spaces: keep each cell in one line

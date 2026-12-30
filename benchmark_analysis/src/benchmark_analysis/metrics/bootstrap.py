@@ -142,3 +142,34 @@ def paired_differences(scores: pd.Series, samples: pd.DataFrame, level: float) -
     out = pd.DataFrame(rows)
     significant, p_holm, *_ = multipletests(out["p_value"], alpha=1 - level, method="holm")
     return out.assign(p_holm=p_holm, significant=significant)
+
+
+def baseline_differences(differences: pd.DataFrame, runs: list[tuple[str, str, str]], baseline: str) -> pd.DataFrame:
+    """Difference between each summary strategy and the baseline strategy of the same model, for every score.
+
+    differences: output of `paired_differences` with a `score` column (f1_differences.csv). runs: (model,
+    summary strategy, run name). baseline: key of the baseline strategy.
+    One row per score, model and other strategy, in the order of `runs`: baseline_score, strategy_score, difference
+    (strategy - baseline, positive = better than the baseline) and its interval, p_value, p_holm, significant.
+    Raises ValueError if a pair of runs is missing or repeated.
+    """
+    base_run = {model: run for model, strategy, run in runs if strategy == baseline}
+    rows = []
+    for score, table in differences.groupby("score", sort=False):
+        for model, strategy, run in runs:
+            if strategy == baseline:
+                continue
+            base = base_run.get(model)
+            pair = table[((table["run_a"] == base) & (table["run_b"] == run))
+                         | ((table["run_a"] == run) & (table["run_b"] == base))]
+            if len(pair) != 1:
+                raise ValueError(f"{score}: {len(pair)} rows compare {run} with {base}, there must be one")
+            p = pair.iloc[0]
+            if p["run_a"] == run:
+                values = (p["score_b"], p["score_a"], p["difference"], p["difference_low"], p["difference_high"])
+            else:  # stored as baseline - strategy: change the sign, which swaps the ends of the interval
+                values = (p["score_a"], p["score_b"], -p["difference"], -p["difference_high"], -p["difference_low"])
+            names = ("baseline_score", "strategy_score", "difference", "difference_low", "difference_high")
+            rows.append({"score": score, "model": model, "summary_strategy": strategy, **dict(zip(names, values)),
+                         "p_value": p["p_value"], "p_holm": p["p_holm"], "significant": bool(p["significant"])})
+    return pd.DataFrame(rows)
