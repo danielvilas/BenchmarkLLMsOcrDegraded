@@ -9,6 +9,7 @@ paths:
   metrics: out/metrics
   figures: out/figures
   effectiveness_figures: out/figures/effectiveness   # figures of the paper's effectiveness section (step 8)
+  effectiveness_tables: out/tables/effectiveness   # tables of the paper's effectiveness section (step 7)
   tables: out/tables
 
 # Column names in raw/dataset (adjust to the real file)

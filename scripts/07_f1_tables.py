@@ -1,7 +1,7 @@
 """Step 7: paper tables of the F1 scores of step 6, one per task (classification: macro and micro F1).
 
 Rows: models, columns: summary strategies (config order and display labels). Cells: score and its bootstrap
-confidence interval, "0.916 [0.904, 0.928]", 3 decimals; best summary strategy of each model (row) in bold in the HTML. Writes to out/tables/, for each table, <name>.html (open in a browser, copy and
+confidence interval, "0.916 [0.904, 0.928]", 3 decimals; best summary strategy of each model (row) in bold in the HTML. Writes to out/tables/effectiveness/, for each table, <name>.html (open in a browser, copy and
 paste into Word) and <name>.csv (same values, rounded):
 detection_f1, classification_macro_f1, classification_micro_f1.
 """
@@ -15,7 +15,7 @@ DIGITS = 3
 
 def main() -> None:
     cfg = load_config()
-    scores_dir, out_dir = project_path(cfg["paths"]["scores"]), project_path(cfg["paths"]["tables"])
+    scores_dir, out_dir = project_path(cfg["paths"]["scores"]), project_path(cfg["paths"]["effectiveness_tables"])
     out_dir.mkdir(parents=True, exist_ok=True)
     detection = pd.read_csv(scores_dir / "detection_f1.csv")
     classification = pd.read_csv(scores_dir / "classification_f1.csv")
